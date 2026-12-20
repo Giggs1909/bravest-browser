@@ -1,0 +1,117 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>New Tab</title>
+<script>(function(){function a(t){var s=document.documentElement.style;for(var k in t){if(!Object.prototype.hasOwnProperty.call(t,k))continue;if(k==='scheme'){s.colorScheme=t[k];}else{s.setProperty('--'+k,t[k]);}}}window.__bravestApplyTheme=a;try{a(__THEME_TOKENS__);}catch(e){}})();</script>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg,#000);
+       color:var(--fg,#fff);font:14px "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+  main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+       padding:0 24px 40px;transform:translateY(-4vh)}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+  .brand img{width:56px;height:56px}
+  .brand span{font-size:34px;font-weight:700;letter-spacing:-.5px}
+  .brand b{color:var(--fg,#fff);font-weight:700}
+  form{display:flex;align-items:center;width:min(640px,92vw);height:56px;background:var(--panel,#000);
+       border:1px solid var(--line,#262626);border-radius:28px;padding:0 6px 0 16px;
+       box-shadow:0 6px 24px rgba(0,0,0,.35)}
+  form:focus-within{border-color:var(--focus,#fff);
+       box-shadow:0 0 0 3px var(--press,rgba(255,255,255,.15)),0 0 18px var(--hover,rgba(255,255,255,.10)),0 6px 24px rgba(0,0,0,.35)}
+  form img{width:32px;height:32px;opacity:.95}
+  #q{flex:1;height:100%;min-width:0;background:none;border:0;outline:0;color:var(--fg,#fff);
+     font:17px "Segoe UI",system-ui,sans-serif;padding:0 12px;-webkit-user-select:text;user-select:text}
+  #q::placeholder{color:var(--dim,#9a9a9a)}
+  #go{flex:0 0 44px;width:44px;height:44px;border:0;border-radius:50%;background:var(--accent,#fff);color:var(--bg,#000);
+      display:flex;align-items:center;justify-content:center;cursor:pointer}
+  #go:hover{opacity:.85}
+  #go svg{display:block;width:20px;height:20px}
+  #sites{display:grid;grid-template-columns:repeat(6,104px);gap:12px;margin-top:34px;justify-content:center;min-height:104px}
+  .site{display:flex;flex-direction:column;align-items:center;gap:9px;padding:10px 4px;border-radius:12px;
+        background:none;border:0;color:var(--dim,#9a9a9a);cursor:pointer;font:12.5px "Segoe UI",system-ui,sans-serif}
+  .site:hover{background:var(--hover,rgba(255,255,255,.08));color:var(--fg,#fff)}
+  .ico{width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+       position:relative;overflow:hidden;
+       font:700 24px "Segoe UI",system-ui,sans-serif;color:var(--fg,#fff);background:var(--panel,#000);
+       box-shadow:inset 0 0 0 1px var(--line,#222)}
+  .ico .lt{line-height:1}
+  .ico .fi{position:absolute;inset:11px;width:38px;height:38px;object-fit:contain;display:block}
+  .ico.hasfi{background:var(--panel,#000)}
+  .ico.hasfi .lt{display:none}
+  .site .lab{width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+  ::selection{background:var(--accent,#fff);color:var(--bg,#000)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--bg,#000)}
+  ::-webkit-scrollbar-thumb{background:var(--line,#2e2e2e);border-radius:6px;border:2px solid var(--bg,#000)}
+  ::-webkit-scrollbar-thumb:hover{background:var(--dim,#4a4a4a)}
+  @media (max-width:720px){#sites{grid-template-columns:repeat(3,104px)}}
+</style></head><body>
+<main>
+  <div class="brand"><img src="data:image/png;base64,__LION__" alt=""><span>Brave<b>st</b></span></div>
+  <form id="f">
+    <img src="data:image/png;base64,__LION__" alt="">
+    <input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="Ask Bravest or type a URL">
+    <button id="go" title="Search" type="submit"><svg width="20" height="20" viewBox="0 0 16 16"><path d="M2 8h11M9 3.5L13.5 8 9 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </form>
+  <div id="sites"></div>
+</main>
+<script>
+  const DEFAULT = [
+    {label:'brave.com',url:'https://brave.com/'},
+    {label:'search.brave.com',url:'https://search.brave.com/'},
+    {label:'github.com',url:'https://github.com/'},
+    {label:'youtube.com',url:'https://www.youtube.com/'},
+    {label:'reddit.com',url:'https://www.reddit.com/'},
+    {label:'wikipedia.org',url:'https://www.wikipedia.org/'}
+  ];
+  function hostOf(u) {
+    try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return ''; }
+  }
+  function paint(sites) {
+    const box = document.getElementById('sites');
+    box.textContent = '';
+    const seen = new Set(), list = [];
+    for (const s of sites) {
+      const key = (s.url || '').trim().toLowerCase() || (s.label || '').toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key); list.push(s);
+      if (list.length === 12) break;
+    }
+    list.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.className = 'site'; b.type = 'button';
+      const ic = document.createElement('span');
+      ic.className = 'ico';
+      const lt = document.createElement('span');
+      lt.className = 'lt';
+      lt.textContent = ((s.label || '?')[0] || '?').toUpperCase();
+      ic.appendChild(lt);
+      const h = hostOf(s.url || '');
+      if (h) {
+        const im = new Image();
+        im.className = 'fi'; im.alt = ''; im.decoding = 'async';
+        im.onload = () => { ic.classList.add('hasfi'); };
+        im.onerror = () => { im.remove(); };
+        im.src = 'https://icons.duckduckgo.com/ip3/' + h + '.ico';
+        ic.appendChild(im);
+      }
+      const lab = document.createElement('span');
+      lab.className = 'lab'; lab.textContent = s.label; lab.title = s.url || '';
+      b.appendChild(ic); b.appendChild(lab);
+      b.addEventListener('click', () => {
+        (window.__bravestPost || function (m) { document.title = 'B' + JSON.stringify(m); })({cmd:'navigate', url:s.url});
+      });
+      box.appendChild(b);
+    });
+  }
+  window.__ntpInit = function (data) {
+    paint(data && data.sites && data.sites.length ? data.sites : DEFAULT);
+  };
+  window.__ntpSeed = __SEED__;
+  paint(window.__ntpSeed.length ? window.__ntpSeed : DEFAULT);
+  document.getElementById('f').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = document.getElementById('q').value.trim();
+    if (!v) return;
+    (window.__bravestPost || function (m) { document.title = 'B' + JSON.stringify(m); })({cmd:'navigate', url:v});
+  });
+</script></body></html>

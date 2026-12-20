@@ -1,0 +1,30 @@
+[package]
+name = "bravest"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "bravest"
+path = "src/main.rs"
+
+# The installer. Embeds installer/payload/bravest.exe via include_bytes!, so it
+# must be built after the release build has been copied into that folder.
+[[bin]]
+name = "bravest-setup"
+path = "src/bin/setup.rs"
+
+[dependencies]
+adblock = { version = "0.13.10", features = ["css-validation"] }
+base64 = "0.23"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tao = "0.38.0"
+url = "2.5.9"
+webview2-com = "0.39.1"
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Com", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+wry = { version = "0.58.2", features = ["devtools"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

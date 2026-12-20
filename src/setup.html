@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bravest Setup</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1f1f22;
+    --muted: #6b6b73;
+    --line: #e6e6ea;
+    --soft: #f7f7f9;
+    --accent: #FB542B;
+    --accent-hover: #e8481f;
+    --error: #c5221f;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+    user-select: none;
+    overflow: hidden;
+  }
+  body { border: 1px solid var(--line); position: relative; }
+
+  #titlebar {
+    position: absolute; inset: 0 0 auto 0; height: 42px;
+    display: flex; align-items: flex-start; justify-content: flex-end;
+  }
+  #close {
+    width: 38px; height: 32px; margin: 4px 6px 0 0;
+    border: 0; border-radius: 6px; background: transparent;
+    color: var(--muted); display: grid; place-items: center;
+    cursor: pointer;
+  }
+  #close:hover { background: var(--soft); color: var(--fg); }
+
+  main {
+    height: 100%; padding: 46px 36px 0;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  header { display: flex; flex-direction: column; align-items: center; }
+  #lion { width: 62px; height: 62px; display: block; }
+  h1 {
+    margin: 6px 0 0;
+    font-size: 24px; font-weight: 650; letter-spacing: -0.2px; line-height: 1.15;
+  }
+  #ver { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+
+  .location {
+    margin-top: 16px; width: 100%;
+    display: flex; align-items: center; gap: 12px;
+    padding: 9px 12px 9px 14px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    min-height: 50px;
+  }
+  .loc-text { flex: 1; min-width: 0; }
+  .loc-label {
+    display: block; color: var(--muted);
+    font-size: 10.5px; font-weight: 600; letter-spacing: .45px;
+    text-transform: uppercase; line-height: 1.2;
+  }
+  #path {
+    display: block; margin-top: 2px;
+    font-size: 12.5px; color: var(--fg);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #change {
+    flex: none; border: 0; background: transparent; padding: 4px 2px;
+    color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; border-radius: 4px;
+  }
+  #change:hover:not(:disabled) { color: var(--accent-hover); text-decoration: underline; }
+  #change:disabled { color: #b4b4ba; cursor: default; }
+
+  .progress { margin-top: 16px; width: 100%; }
+  .line {
+    display: flex; align-items: baseline; justify-content: space-between;
+    height: 18px; gap: 12px;
+  }
+  #status {
+    font-size: 12px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #status.error { color: var(--error); white-space: normal; }
+  #pct { flex: none; font-size: 12px; font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+  #track {
+    margin-top: 7px; width: 100%; height: 5px; border-radius: 3px;
+    background: #ececf0; overflow: hidden;
+  }
+  #bar {
+    width: 0%; height: 100%; border-radius: 3px;
+    background: var(--accent);
+    transition: width .12s linear, background-color .2s ease;
+  }
+  #track.error #bar { background: var(--error); }
+
+  footer {
+    position: absolute; left: 36px; right: 36px; bottom: 22px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .launch {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12.5px; color: var(--fg); cursor: pointer;
+  }
+  .launch.off { color: #a2a2aa; cursor: default; }
+  #launch { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+
+  #install {
+    min-width: 112px; height: 36px; padding: 0 22px;
+    border: 0; border-radius: 8px;
+    background: var(--accent); color: #fff;
+    font: inherit; font-size: 13.5px; font-weight: 650; letter-spacing: .1px;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(251, 84, 43, .28);
+  }
+  #install:hover:not(:disabled) { background: var(--accent-hover); }
+  #install:active:not(:disabled) { transform: translateY(1px); }
+  #install:disabled { opacity: .55; cursor: default; box-shadow: none; }
+
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  #close:focus-visible { outline-offset: -2px; }
+</style>
+</head>
+<body>
+  <div id="titlebar">
+    <button id="close" type="button" aria-label="Close">
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+        <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
+
+  <main>
+    <header>
+      <img id="lion" src="data:image/png;base64,__LION__" alt="Bravest">
+      <h1>Bravest</h1>
+      <p id="ver">Version 159.1.101.63</p>
+    </header>
+
+    <section class="location" aria-label="Install location">
+      <div class="loc-text">
+        <span class="loc-label">Install location</span>
+        <span id="path" title="__INSTALL_DIR__">__INSTALL_DIR__</span>
+      </div>
+      <button id="change" type="button">Change</button>
+    </section>
+
+    <section class="progress">
+      <div class="line">
+        <span id="status">Ready to install</span>
+        <span id="pct"></span>
+      </div>
+      <div id="track" role="progressbar" aria-label="Installation progress"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="bar"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <label class="launch off" id="launch-wrap">
+      <input id="launch" type="checkbox" disabled>
+      <span>Launch Bravest</span>
+    </label>
+    <button id="install" type="button">Install</button>
+  </footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const bar = $('bar'), track = $('track'), status = $('status'), pct = $('pct');
+  const installBtn = $('install'), changeBtn = $('change'), launch = $('launch');
+  const launchWrap = $('launch-wrap'), pathEl = $('path'), closeBtn = $('close');
+  const titlebar = $('titlebar');
+
+  let seq = 0;
+  let mode = 'idle';
+  let prevMode = 'idle';
+  let lastError = '';
+
+  // Commands go back to Rust through document.title as "S" + JSON. wry's
+  // postMessage handler is dead in this build; the title channel is proven.
+  function send(msg) {
+    document.title = 'S' + JSON.stringify(Object.assign({ n: ++seq }, msg));
+  }
+
+  function setMode(next) {
+    mode = next;
+    const idle = next === 'idle';
+    const picking = next === 'picking';
+    const installing = next === 'installing';
+    const done = next === 'done';
+    const failed = next === 'failed';
+
+    installBtn.disabled = installing || picking;
+    installBtn.textContent = installing ? 'Installing…'
+      : done ? 'Done'
+      : failed ? 'Try again'
+      : 'Install';
+    changeBtn.disabled = !(idle || failed);
+
+    launch.disabled = !done;
+    launch.checked = done;
+    launchWrap.classList.toggle('off', !done);
+
+    track.classList.toggle('error', failed);
+    status.classList.toggle('error', failed);
+    bar.style.background = failed ? 'var(--error)' : '';
+
+    if (idle) {
+      bar.style.width = '0%';
+      status.textContent = 'Ready to install';
+      pct.textContent = '';
+      track.setAttribute('aria-valuenow', '0');
+    } else if (picking) {
+      bar.style.width = '0%';
+      status.textContent = 'Choose a folder…';
+      pct.textContent = '';
+      track.setAttribute('aria-valuenow', '0');
+    } else if (failed) {
+      bar.style.width = '100%';
+      status.textContent = lastError || 'Installation failed.';
+      pct.textContent = '';
+      track.setAttribute('aria-valuenow', '100');
+    }
+  }
+
+  function startInstall() {
+    setMode('installing');
+    bar.style.background = '';
+    bar.style.width = '0%';
+    status.textContent = 'Preparing…';
+    pct.textContent = '0%';
+    track.setAttribute('aria-valuenow', '0');
+    send({ cmd: 'install' });
+  }
+
+  window.setStep = (value, label) => {
+    const n = Math.max(0, Math.min(100, Number(value) || 0));
+    bar.style.width = n + '%';
+    pct.textContent = n + '%';
+    if (label) status.textContent = String(label);
+    track.setAttribute('aria-valuenow', String(n));
+  };
+
+  window.finish = (label) => {
+    setMode('done');
+    bar.style.width = '100%';
+    pct.textContent = '100%';
+    status.textContent = label ? String(label) : 'Installation complete.';
+    track.setAttribute('aria-valuenow', '100');
+  };
+
+  window.fail = (msg) => {
+    lastError = msg ? String(msg) : 'Installation failed.';
+    setMode('failed');
+  };
+
+  window.setDir = (dir) => {
+    const text = String(dir || '');
+    pathEl.textContent = text;
+    pathEl.title = text;
+    setMode('idle');
+  };
+
+  window.pickCancelled = () => {
+    if (mode !== 'picking') return;
+    if (prevMode === 'failed' && lastError) {
+      setMode('failed');
+    } else {
+      setMode('idle');
+    }
+  };
+
+  installBtn.addEventListener('click', () => {
+    if (mode === 'done') {
+      installBtn.disabled = true;
+      send({ cmd: 'done', launch: launch.checked });
+      return;
+    }
+    if (mode === 'idle' || mode === 'failed') startInstall();
+  });
+
+  changeBtn.addEventListener('click', () => {
+    if (mode !== 'idle' && mode !== 'failed') return;
+    prevMode = mode;
+    setMode('picking');
+    send({ cmd: 'change' });
+  });
+
+  launchWrap.addEventListener('click', (e) => {
+    if (launch.disabled) e.preventDefault();
+  });
+
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    send({ cmd: 'close' });
+  });
+
+  titlebar.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest('#close')) return;
+    send({ cmd: 'drag' });
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && mode !== 'picking') send({ cmd: 'close' });
+  });
+})();
+</script>
+</body>
+</html>

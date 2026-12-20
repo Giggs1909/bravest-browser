@@ -1,0 +1,168 @@
+! Bravest built-in filter list (EasyList / ABP syntax subset)
+! network rules: ||host^ |prefix suffix| * wildcard  @@ exception
+! cosmetic rules: ##selector and host##selector
+! cosmetic selectors are joined into ONE stylesheet rule, so every selector
+! here must be valid standard CSS - one bad selector kills the whole rule.
+
+! --- ad networks ---
+||doubleclick.net^
+||googleadservices.com^
+||googlesyndication.com^
+||google-analytics.com^
+||googletagmanager.com^
+||googletagservices.com^
+||adservice.google.com^
+||2mdn.net^
+||adnxs.com^
+||adsrvr.org^
+||advertising.com^
+||adform.net^
+||adroll.com^
+||amazon-adsystem.com^
+||appnexus.com^
+||criteo.com^
+||criteo.net^
+||casalemedia.com^
+||contextweb.com^
+||demdex.net^
+||everesttech.net^
+||exelator.com^
+||gemini.yahoo.com^
+||gumgum.com^
+||indexww.com^
+||inmobi.com^
+||krxd.net^
+||lijit.com^
+||mathtag.com^
+||media.net^
+||moatads.com^
+||mookie1.com^
+||openx.net^
+||outbrain.com^
+||pubmatic.com^
+||quantserve.com^
+||rubiconproject.com^
+||scorecardresearch.com^
+||serving-sys.com^
+||sharethrough.com^
+||smartadserver.com^
+||spotxchange.com^
+||taboola.com^
+||tapad.com^
+||teads.tv^
+||tremorhub.com^
+||turn.com^
+||yieldmo.com^
+||zedo.com^
+
+! --- trackers / analytics ---
+||hotjar.com^
+||crazyegg.com^
+||fullstory.com^
+||inspectlet.com^
+||mouseflow.com^
+||luckyorange.com^
+||clarity.ms^
+||segment.io^
+||segment.com^
+||mixpanel.com^
+||amplitude.com^
+||heap.io^
+||branch.io^
+||appsflyer.com^
+||adjust.com^
+||kochava.com^
+||newrelic.com^
+||bugsnag.com^
+||sentry-cdn.com^
+||connect.facebook.net^
+||pixel.facebook.com^
+||analytics.twitter.com^
+||static.ads-twitter.com^
+||ads.linkedin.com^
+||px.ads.linkedin.com^
+||bat.bing.com^
+||analytics.tiktok.com^
+||business-api.tiktok.com^
+
+! --- url-path rules ---
+/adserver/*
+/bannerad/*
+*/pagead/*
+*/adsense/*
+/analytics.js
+/gtag/js
+/tag-manager.js
+
+! --- exceptions (never block these) ---
+@@||cdn.jsdelivr.net^
+@@||unpkg.com^
+@@||github.com^
+@@||raw.githubusercontent.com^
+
+! --- generic cosmetic ---
+##.ad-banner
+##.ad-container
+##.ad-slot
+##.ad-wrapper
+##.adsbygoogle
+##ins.adsbygoogle
+##.advertisement
+##.google-ad
+##.taboola
+##.outbrain
+##.sponsored-content
+##[id^="google_ads"]
+##[id^="ad-slot"]
+##[id^="div-gpt-ad"]
+##[class^="ad-slot-"]
+##[class*="-advert-"]
+##[class*="sponsored"]
+##[data-ad]
+##[data-ad-slot]
+##[data-testid="ad"]
+##[aria-label="Sponsored"]
+##div[id^="google_ads_iframe"]
+##div[id^="div-gpt-ad"]
+##iframe[src*="doubleclick.net"]
+##iframe[src*="googlesyndication.com"]
+
+! --- generic cosmetic: video / in-feed ad slots ---
+##.video-ads
+##.ytp-ad-module
+##.ytp-ad-overlay-container
+##ytd-ad-slot-renderer
+##ytd-display-ad-renderer
+##ytd-in-feed-ad-layout-renderer
+##ytd-promoted-sparkles-web-renderer
+##ytd-banner-promo-renderer
+
+! --- host cosmetic ---
+youtube.com##.video-ads
+youtube.com##.ytp-ad-module
+youtube.com##ytd-promoted-sparkles-web-renderer
+youtube.com##ytd-display-ad-renderer
+youtube.com##ytd-ad-slot-renderer
+facebook.com##[data-pagelet^="FeedUnit_0"]
+facebook.com##[aria-label="Sponsored"]
+twitter.com##[data-testid="placementTracking"]
+x.com##[data-testid="placementTracking"]
+reddit.com##shreddit-ad-post
+reddit.com##.promotedlink
+linkedin.com##.feed-shared-update-v2--sponsored
+linkedin.com##.ad-banner-container
+twitch.tv##.stream-display-ad__container
+spotify.com##[data-testid="ad-banner"]
+
+! --- scriptlets, redirects, removeparam (engine resource pack) ---
+||doubleclick.net/ads.js$script,redirect=noopjs
+||googletagmanager.com/gtag/js$script,redirect=noopjs
+||google-analytics.com/analytics.js$script,redirect=noopjs
+||googletagservices.com/tag/js/gpt.js$script,redirect=noopjs
+||googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=noopjs
+example.com##+js(set-constant, adsEnabled, false)
+127.0.0.1##+js(set-constant, adsEnabled, false)
+youtube.com##+js(set-constant, adsEnabled, false)
+127.0.0.1##+js(remove-attr, data-ad, .probe-ad)
+||example.com^$removeparam=utm_source
+||127.0.0.1^$removeparam=utm_source

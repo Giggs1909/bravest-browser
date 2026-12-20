@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Shield probe</title>
+<style>
+  body{font:22px/1.5 Consolas,monospace;background:#141619;color:#e9eaec;padding:40px}
+  #out{margin-top:20px;font-size:26px;font-weight:700;white-space:pre-line}
+  .ok{color:#4ade80}.bad{color:#f87171}
+</style></head>
+<body>
+<div id="nonce"></div>
+<div id="wrapped"></div>
+<div id="out">running...</div>
+<script>
+  const nonce = Math.floor(Math.random() * 1e6);
+  document.getElementById('nonce').textContent = 'nonce ' + nonce + ' @ ' + new Date().toISOString();
+  // 1. is the injected fetch wrapper installed? (native fetch stringifies to [native code])
+  const wrapped = !String(window.fetch).includes('[native code]');
+  document.getElementById('wrapped').textContent = 'fetch wrapper installed: ' + wrapped;
+  // 2. local URL matching the /analytics.js contains-rule -> must be blocked in-page
+  // 3. remote ad host -> must be blocked before any network touches it
+  const results = [];
+  function record(label, value) { results.push(label + ': ' + value); }
+  async function run() {
+    try { const r = await fetch('/analytics.js?' + nonce); record('local /analytics.js', 'NOT blocked (response ' + r.status + ')'); }
+    catch (e) { record('local /analytics.js', (e && e.message) || String(e)); }
+    try { const r = await fetch('https://doubleclick.net/x/' + nonce); record('doubleclick.net', 'NOT blocked (response ' + r.status + ')'); }
+    catch (e) { record('doubleclick.net', (e && e.message) || String(e)); }
+    const out = document.getElementById('out');
+    out.textContent = results.join('\n');
+    const allBlocked = results.every(s => s.includes('Blocked by Bravest Shields'));
+    out.className = allBlocked ? 'bad' : 'ok';
+    document.title = allBlocked ? ('SHIELDS BLOCKED ' + wrapped) : ('SHIELDS PASS wrapped=' + wrapped);
+  }
+  run();
+  setTimeout(() => { if (!results.length) { document.getElementById('out').textContent = 'timeout'; } }, 6000);
+</script>
+</body></html>

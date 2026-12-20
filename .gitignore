@@ -1,0 +1,7 @@
+/target
+
+# build + installer artifacts — never commit binaries
+/installer/*.exe
+/installer/payload/
+*.pdb
+/installer/*.WebView2/

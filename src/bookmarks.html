@@ -1,0 +1,97 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>Bookmarks</title>
+<script>(function(){function a(t){var s=document.documentElement.style;for(var k in t){if(!Object.prototype.hasOwnProperty.call(t,k))continue;if(k==='scheme'){s.colorScheme=t[k];}else{s.setProperty('--'+k,t[k]);}}}window.__bravestApplyTheme=a;try{a(__THEME_TOKENS__);}catch(e){}})();</script>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg,#000);color:var(--fg,#fff);
+       font:14px "Segoe UI",system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:12px;padding:22px 28px 6px}
+  header img{width:34px;height:34px}
+  h1{font-size:22px;margin:0}
+  .wrap{max-width:860px;margin:16px auto 40px;padding:0 20px}
+  .search{width:100%;height:38px;background:var(--panel,#000);color:var(--fg,#fff);border:1px solid var(--line,#262626);
+          border-radius:10px;padding:0 12px;font:inherit;outline:0;margin-bottom:10px}
+  .search:focus{border-color:var(--focus,#fff);box-shadow:0 0 0 3px var(--hover,rgba(255,255,255,.12))}
+  .row{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:10px;cursor:pointer}
+  .row[hidden]{display:none}
+  .row:hover{background:var(--hover,rgba(255,255,255,.08))}
+  .row img{width:20px;height:20px;flex:0 0 20px}
+  .row .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+  .row .url{color:var(--dim,#9a9a9a);font-size:12px;white-space:nowrap;overflow:hidden;
+            text-overflow:ellipsis;flex:1;min-width:0}
+  .rm{flex:0 0 auto;background:none;border:1px solid var(--line,#1f1f1f);color:var(--dim,#9a9a9a);cursor:pointer;
+      font-size:15px;padding:2px 8px;border-radius:8px}
+  .rm:hover{color:var(--fg,#fff);border-color:var(--line,#2a2a2a);background:var(--hover,rgba(255,255,255,.08))}
+  .empty{color:var(--dim,#9a9a9a);padding:24px 10px}
+  ::selection{background:var(--accent,#fff);color:var(--bg,#000)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--bg,#000)}
+  ::-webkit-scrollbar-thumb{background:var(--line,#2e2e2e);border-radius:6px;border:2px solid var(--bg,#000)}
+  ::-webkit-scrollbar-thumb:hover{background:var(--dim,#4a4a4a)}
+</style></head><body>
+<header><img src="data:image/png;base64,__LION__" alt=""><h1>Bookmarks</h1></header>
+<div class="wrap">
+  <input id="q" class="search" type="text" placeholder="Search bookmarks" spellcheck="false" autocomplete="off">
+  <div id="list"></div>
+  <p id="empty" class="empty" hidden>No bookmarks yet. Star a page in the address bar to save it here.</p>
+</div>
+<script>
+  const SEED = __SEED__;
+  function hostOf(u){ try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return ''; } }
+  const list = document.getElementById('list');
+  const qEl = document.getElementById('q');
+  const emptyEl = document.getElementById('empty');
+  const rows = [];
+
+  function refreshEmpty() {
+    const total = list.querySelectorAll('.row').length;
+    const visible = list.querySelectorAll('.row:not([hidden])').length;
+    if (visible === 0) {
+      emptyEl.hidden = false;
+      emptyEl.textContent = total ? 'No matching bookmarks.' : 'No bookmarks yet. Star a page in the address bar to save it here.';
+    } else {
+      emptyEl.hidden = true;
+    }
+  }
+
+  (SEED || []).forEach(s => {
+    const d = document.createElement('div'); d.className = 'row';
+    const h = hostOf(s.url || '');
+    if (h) {
+      const im = new Image(); im.alt = ''; im.width = 20; im.height = 20;
+      im.onerror = () => im.remove();
+      im.src = 'https://icons.duckduckgo.com/ip3/' + h + '.ico';
+      d.appendChild(im);
+    }
+    const l = document.createElement('span'); l.className = 'lab';
+    l.textContent = s.label || s.url || ''; d.appendChild(l);
+    const u = document.createElement('span'); u.className = 'url';
+    u.textContent = s.url || ''; d.appendChild(u);
+    const x = document.createElement('button'); x.className = 'rm';
+    x.type = 'button'; x.textContent = '✕'; x.title = 'Remove bookmark';
+    x.addEventListener('click', e => {
+      e.stopPropagation();
+      d.remove();
+      (window.__bravestPost || function (m) { document.title = 'B' + JSON.stringify(m); })({ cmd: 'bookmark_remove', url: s.url });
+      refreshEmpty();
+    });
+    d.appendChild(x);
+    d.addEventListener('click', () => {
+      (window.__bravestPost || function (m) { document.title = 'B' + JSON.stringify(m); })({ cmd: 'navigate', url: s.url });
+    });
+    d._hay = ((s.label || '') + ' ' + (s.url || '')).toLowerCase();
+    rows.push(d);
+    list.appendChild(d);
+  });
+  refreshEmpty();
+
+  qEl.addEventListener('input', () => {
+    const q = qEl.value.trim().toLowerCase();
+    for (const d of rows) {
+      if (!d.isConnected) continue;
+      d.hidden = !!q && d._hay.indexOf(q) < 0;
+    }
+    refreshEmpty();
+  });
+</script></body></html>

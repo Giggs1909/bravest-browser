@@ -1,0 +1,344 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>Settings</title>
+<script>(function(){function a(t){var s=document.documentElement.style;for(var k in t){if(!Object.prototype.hasOwnProperty.call(t,k))continue;if(k==='scheme'){s.colorScheme=t[k];}else{s.setProperty('--'+k,t[k]);}}}window.__bravestApplyTheme=a;try{a(__THEME_TOKENS__);}catch(e){}})();</script>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg,#000);color:var(--fg,#fff);
+       font:14px "Segoe UI",system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:12px;padding:22px 28px 6px}
+  header img{width:34px;height:34px}
+  h1{font-size:22px;margin:0}
+  .wrap{max-width:680px;margin:16px auto 40px;padding:0 20px}
+  .card{background:var(--panel,#000);border:1px solid var(--line,#1f1f1f);border-radius:14px;
+        padding:18px 20px;margin-bottom:16px}
+  .card label{display:block;font-weight:600;margin-bottom:10px;color:var(--fg,#fff)}
+  select,input[type=text],textarea{width:100%;background:var(--panel,#000);color:var(--fg,#fff);
+        border:1px solid var(--line,#2a2a2a);border-radius:10px;padding:0 10px;font:inherit;outline:0}
+  select,input[type=text]{height:38px}
+  textarea{height:124px;padding:9px 10px;resize:vertical;line-height:1.45}
+  select:focus,input[type=text]:focus,textarea:focus,input[type=color]:focus{border-color:var(--focus,#fff);
+        box-shadow:0 0 0 3px var(--hover,rgba(255,255,255,.12))}
+  .row{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .row[hidden]{display:none}
+  .row .check{margin-bottom:0}
+  .check{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:500}
+  input[type=checkbox]{accent-color:var(--accent,#fff);width:16px;height:16px;cursor:pointer}
+  input[type=color]{width:42px;height:38px;padding:2px;background:var(--panel,#000);
+        border:1px solid var(--line,#2a2a2a);border-radius:10px;cursor:pointer}
+  input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+  input[type=color]::-webkit-color-swatch{border:0;border-radius:6px}
+  .hint{color:var(--dim,#9a9a9a);font-size:12.5px;margin:10px 0 0}
+  .status{color:var(--dim,#9a9a9a);font-size:12px;margin-left:2px}
+  button.act{background:var(--accent,#fff);color:var(--bg,#000);border:1px solid var(--accent,#fff);border-radius:999px;
+            padding:8px 18px;cursor:pointer;font:inherit}
+  button.act:hover{opacity:.9}
+  button.ghost{background:none;color:var(--fg,#fff);border:1px solid var(--line,#2a2a2a);border-radius:999px;
+            padding:8px 18px;cursor:pointer;font:inherit}
+  button.ghost:hover{border-color:var(--focus,#fff);background:var(--hover,rgba(255,255,255,.08))}
+  .keys{display:grid;grid-template-columns:1fr auto;gap:8px 18px;font-size:13px}
+  .keys span{color:var(--fg,#d0d0d0)}
+  .keys kbd{font:12px ui-monospace,Consolas,monospace;color:var(--fg,#fff);background:var(--panel,#111);
+       border:1px solid var(--line,#262626);border-radius:6px;padding:1px 7px;white-space:nowrap}
+  ::selection{background:var(--accent,#fff);color:var(--bg,#000)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--bg,#000)}
+  ::-webkit-scrollbar-thumb{background:var(--line,#2e2e2e);border-radius:6px;border:2px solid var(--bg,#000)}
+  ::-webkit-scrollbar-thumb:hover{background:var(--dim,#4a4a4a)}
+</style></head><body>
+<header><img src="data:image/png;base64,__LION__" alt=""><h1>Settings</h1></header>
+<div class="wrap">
+
+  <div class="card">
+    <label for="eng">Default search engine</label>
+    <select id="eng">
+      <option value="brave">Bravest Search</option>
+      <option value="google">Google</option>
+      <option value="duckduckgo">DuckDuckGo</option>
+      <option value="bing">Bing</option>
+    </select>
+    <p class="hint">Used when you type a search (not a URL) in the address bar or the new-tab box. <span class="status" id="engStatus"></span></p>
+  </div>
+
+  <div class="card">
+    <label for="searchUrl">Custom search URL</label>
+    <input id="searchUrl" type="text" spellcheck="false" autocomplete="off"
+           placeholder="https://example.com/search?q={q}">
+    <div class="row">
+      <button class="act" id="searchUrlSave" type="button">Save search URL</button>
+      <button class="ghost" id="searchUrlClear" type="button">Use engine</button>
+      <span class="status" id="searchUrlStatus"></span>
+    </div>
+    <p class="hint">Must be http or https and include {q} where the query goes. Overrides the default engine while set.</p>
+  </div>
+
+  <div class="card">
+    <label for="theme">Appearance</label>
+    <select id="theme">
+      <option value="amoled">AMOLED (pure black)</option>
+      <option value="graphite">Graphite</option>
+      <option value="midnight">Midnight</option>
+      <option value="nord">Nord</option>
+      <option value="light">Light</option>
+      <option value="custom">Custom</option>
+    </select>
+    <div class="row">
+      <label class="check" for="accent">Accent color</label>
+      <input id="accent" type="color" value="#ffffff">
+    </div>
+    <div class="row" id="customRow" hidden>
+      <label class="check" for="customBg">Background</label>
+      <input id="customBg" type="color" value="#000000">
+      <label class="check" for="customPanel">Panel</label>
+      <input id="customPanel" type="color" value="#0d0d0d">
+      <label class="check" for="customFg">Text</label>
+      <input id="customFg" type="color" value="#ffffff">
+    </div>
+    <p class="hint">Accent tints highlights and primary buttons. Custom background, panel and text colors apply with the Custom theme.</p>
+  </div>
+
+  <div class="card">
+    <label for="homepage">Homepage</label>
+    <input id="homepage" type="text" spellcheck="false" autocomplete="off"
+           placeholder="https://example.com/ (leave empty for New Tab)">
+    <div class="row">
+      <button class="act" id="homeSave" type="button">Save homepage</button>
+      <button class="ghost" id="homeClear" type="button">Use New Tab</button>
+      <span class="status" id="homeStatus"></span>
+    </div>
+    <p class="hint">The Home button and Alt+Home open this page.</p>
+  </div>
+
+  <div class="card">
+    <label class="check"><input type="checkbox" id="bmbar"> Show bookmarks bar</label>
+    <p class="hint">Also toggled with Ctrl+Shift+B. The bar appears when at least one bookmark exists.</p>
+  </div>
+
+  <div class="card">
+    <label class="check"><input type="checkbox" id="restore"> Continue where you left off</label>
+    <p class="hint">Reopens the tabs from the last session on startup. Off opens one New Tab.</p>
+  </div>
+
+  <div class="card">
+    <label class="check"><input type="checkbox" id="closeLast"> Close last tab exits Bravest</label>
+    <p class="hint">On, closing the final tab closes the window. Off, a fresh New Tab opens instead.</p>
+  </div>
+
+  <div class="card">
+    <label for="ntp">New-tab tiles</label>
+    <textarea id="ntp" spellcheck="false"
+              placeholder="https://github.com/&#10;https://www.youtube.com/&#10;https://search.brave.com/"></textarea>
+    <div class="row">
+      <button class="act" id="ntpSave" type="button">Save tiles</button>
+      <button class="ghost" id="ntpClear" type="button">Use history</button>
+      <span class="status" id="ntpStatus"></span>
+    </div>
+    <p class="hint">One URL per line, up to 12 tiles. http and https only. Leave empty to show your most recent history.</p>
+  </div>
+
+  <div class="card">
+    <label>Page zoom</label>
+    <div class="row" style="margin-top:0">
+      <input id="defZoom" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"
+             aria-label="Default zoom percent" placeholder="100" style="width:110px">
+      <button class="act" id="defZoomSave" type="button">Save default zoom</button>
+      <button class="ghost" id="defZoomReset" type="button">Reset to 100%</button>
+      <span class="status" id="defZoomStatus"></span>
+    </div>
+    <p class="hint">Default zoom for every site, as a percentage from 25 to 300. Per-site zoom from Ctrl+= / Ctrl+- still overrides it.</p>
+    <div class="row">
+      <button class="ghost" id="zoomReset" type="button">Reset per-site zoom</button>
+      <span class="status" id="zoomStatus"></span>
+    </div>
+    <p class="hint">Clears every per-site zoom and returns all tabs to the default.</p>
+  </div>
+
+  <div class="card">
+    <label>Browsing data</label>
+    <div class="row" style="margin-top:0">
+      <button class="ghost" id="clear" type="button">Clear history</button>
+      <span class="status" id="clearStatus"></span>
+    </div>
+    <div class="row">
+      <button class="ghost" id="clearSite" type="button">Clear cookies and cache</button>
+      <span class="status" id="clearSiteStatus"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>Downloads</label>
+    <div class="row" style="margin-top:0">
+      <button class="ghost" id="dlOpen" type="button">Open downloads</button>
+    </div>
+    <p class="hint">Downloaded files and their source pages.</p>
+  </div>
+
+  <div class="card">
+    <label>Keyboard shortcuts</label>
+    <div class="keys">
+      <span>New tab</span><kbd>Ctrl+T</kbd>
+      <span>Reopen closed tab</span><kbd>Ctrl+Shift+T</kbd>
+      <span>Close tab</span><kbd>Ctrl+W</kbd>
+      <span>Next / previous tab</span><kbd>Ctrl+Tab / Ctrl+Shift+Tab</kbd>
+      <span>Focus address bar</span><kbd>Ctrl+L</kbd>
+      <span>Focus address bar from page</span><kbd>F6</kbd>
+      <span>Find on page</span><kbd>Ctrl+F</kbd>
+      <span>Search tabs and history</span><kbd>Ctrl+Shift+A</kbd>
+      <span>Bookmark this page</span><kbd>Ctrl+D</kbd>
+      <span>Bookmarks bar</span><kbd>Ctrl+Shift+B</kbd>
+      <span>History</span><kbd>Ctrl+H</kbd>
+      <span>Downloads</span><kbd>Ctrl+J</kbd>
+      <span>Bookmarks</span><kbd>Ctrl+Shift+O</kbd>
+      <span>Settings</span><kbd>Ctrl+,</kbd>
+      <span>Home</span><kbd>Alt+Home</kbd>
+      <span>Back / forward</span><kbd>Alt+Left / Alt+Right</kbd>
+      <span>Reload</span><kbd>F5 / Ctrl+R</kbd>
+      <span>Zoom in / out / reset</span><kbd>Ctrl+= / Ctrl+- / Ctrl+0</kbd>
+      <span>Take screenshot</span><kbd>Ctrl+Shift+S</kbd>
+      <span>Print</span><kbd>Ctrl+P</kbd>
+      <span>Full screen</span><kbd>F11</kbd>
+      <span>Developer tools</span><kbd>F12</kbd>
+    </div>
+  </div>
+
+</div>
+<script>
+  const SEED = __SEED__;
+  function send(m){ (window.__bravestPost || function (x) { document.title = 'B' + JSON.stringify(x); })(m); }
+  function flash(id, text){
+    const el = document.getElementById(id);
+    el.textContent = text;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.textContent = ''; }, 1800);
+  }
+
+  const theme = document.getElementById('theme');
+  theme.value = SEED.theme || 'amoled';
+  const accent = document.getElementById('accent');
+  accent.value = SEED.accent || '#ffffff';
+  const customBg = document.getElementById('customBg');
+  customBg.value = SEED.customBg || '#000000';
+  const customPanel = document.getElementById('customPanel');
+  customPanel.value = SEED.customPanel || '#0d0d0d';
+  const customFg = document.getElementById('customFg');
+  customFg.value = SEED.customFg || '#ffffff';
+  const customRow = document.getElementById('customRow');
+  function syncCustomRow() { customRow.hidden = theme.value !== 'custom'; }
+  syncCustomRow();
+  function debounce(fn, ms) {
+    let t = 0;
+    return function () { clearTimeout(t); t = setTimeout(fn, ms); };
+  }
+  theme.addEventListener('change', () => {
+    syncCustomRow();
+    send({ cmd: 'set_theme', value: theme.value });
+  });
+  accent.addEventListener('input', debounce(() => {
+    send({ cmd: 'set_accent', value: accent.value });
+  }, 150));
+  const sendCustomColors = debounce(() => {
+    send({ cmd: 'set_custom_colors', bg: customBg.value, panel: customPanel.value, fg: customFg.value });
+  }, 150);
+  [customBg, customPanel, customFg].forEach(el => el.addEventListener('input', sendCustomColors));
+
+  const eng = document.getElementById('eng');
+  eng.value = SEED.engine || 'brave';
+  eng.addEventListener('change', () => {
+    send({ cmd: 'set_search_engine', engine: eng.value });
+    flash('engStatus', 'Saved.');
+  });
+
+  const searchUrl = document.getElementById('searchUrl');
+  searchUrl.value = SEED.searchUrl || '';
+  document.getElementById('searchUrlSave').addEventListener('click', () => {
+    const val = searchUrl.value.trim();
+    if (val && (!val.includes('{q}') || !/^https?:\/\//i.test(val))) {
+      flash('searchUrlStatus', 'Ignored - needs http(s) and {q}.');
+      return;
+    }
+    send({ cmd: 'set_search_url', url: val });
+    flash('searchUrlStatus', val ? 'Saved.' : 'Cleared - using the default engine.');
+  });
+  document.getElementById('searchUrlClear').addEventListener('click', () => {
+    searchUrl.value = '';
+    send({ cmd: 'set_search_url', url: '' });
+    flash('searchUrlStatus', 'Cleared - using the default engine.');
+  });
+
+  const home = document.getElementById('homepage');
+  home.value = SEED.homepage || '';
+  document.getElementById('homeSave').addEventListener('click', () => {
+    send({ cmd: 'set_homepage', url: home.value });
+    flash('homeStatus', home.value.trim() ? 'Saved.' : 'Cleared - Home opens New Tab.');
+  });
+  document.getElementById('homeClear').addEventListener('click', () => {
+    home.value = '';
+    send({ cmd: 'set_homepage', url: '' });
+    flash('homeStatus', 'Cleared - Home opens New Tab.');
+  });
+
+  const bmbar = document.getElementById('bmbar');
+  bmbar.checked = !!SEED.showBookmarks;
+  bmbar.addEventListener('change', () => {
+    send({ cmd: 'set_show_bookmarks', on: bmbar.checked });
+  });
+
+  const restore = document.getElementById('restore');
+  restore.checked = !!SEED.restoreSession;
+  restore.addEventListener('change', () => {
+    send({ cmd: 'set_restore_session', on: restore.checked });
+  });
+
+  const closeLast = document.getElementById('closeLast');
+  closeLast.checked = !!SEED.closeLastTabExits;
+  closeLast.addEventListener('change', () => {
+    send({ cmd: 'set_close_last_tab_exits', on: closeLast.checked });
+  });
+
+  const ntp = document.getElementById('ntp');
+  ntp.value = (SEED.ntpSites || []).join('\n');
+  document.getElementById('ntpSave').addEventListener('click', () => {
+    const sites = ntp.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    send({ cmd: 'set_ntp_sites', sites: sites });
+    flash('ntpStatus', sites.length ? 'Saved ' + Math.min(sites.length, 12) + ' tile(s).' : 'Using history tiles.');
+  });
+  document.getElementById('ntpClear').addEventListener('click', () => {
+    ntp.value = '';
+    send({ cmd: 'set_ntp_sites', sites: [] });
+    flash('ntpStatus', 'Using history tiles.');
+  });
+
+  const defZoom = document.getElementById('defZoom');
+  defZoom.value = Math.round((SEED.defaultZoom || 1) * 100);
+  function saveDefZoom(raw) {
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 25 || n > 300) {
+      flash('defZoomStatus', 'Enter 25 to 300.');
+      return;
+    }
+    defZoom.value = Math.round(n);
+    send({ cmd: 'set_default_zoom', zoom: n / 100 });
+    flash('defZoomStatus', 'Default zoom ' + Math.round(n) + '%.');
+  }
+  document.getElementById('defZoomSave').addEventListener('click', () => saveDefZoom(defZoom.value));
+  document.getElementById('defZoomReset').addEventListener('click', () => saveDefZoom(100));
+
+  document.getElementById('zoomReset').addEventListener('click', () => {
+    send({ cmd: 'reset_zoom' });
+    flash('zoomStatus', 'Per-site zoom reset to default.');
+  });
+
+  document.getElementById('clear').addEventListener('click', () => {
+    send({ cmd: 'clear_history' });
+    flash('clearStatus', 'History cleared.');
+  });
+
+  document.getElementById('clearSite').addEventListener('click', () => {
+    send({ cmd: 'clear_site_data' });
+    flash('clearSiteStatus', 'Cookies and cache cleared.');
+  });
+
+  document.getElementById('dlOpen').addEventListener('click', () => {
+    send({ cmd: 'open_downloads' });
+  });
+</script></body></html>

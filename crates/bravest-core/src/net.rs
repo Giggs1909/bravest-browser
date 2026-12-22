@@ -34,16 +34,11 @@ fn exempt(host: &str) -> bool {
 /// Rewrite a plain-http URL to https, or `None` when the URL is already https,
 /// is not http at all, or points at a host that cannot serve a certificate.
 pub fn https_upgrade(url: &str) -> Option<String> {
-    let Some(head) = url.get(..7) else {
-        return None;
-    };
-    if !head.eq_ignore_ascii_case("http://") {
+    if !url.get(..7)?.eq_ignore_ascii_case("http://") {
         return None;
     }
     let rest = &url[7..];
-    let host_end = rest
-        .find(|c| c == '/' || c == '?' || c == '#')
-        .unwrap_or(rest.len());
+    let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     // Drop userinfo then port; only the host decides the exemption.
     let authority = &rest[..host_end];
     let host = host_of(authority);

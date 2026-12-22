@@ -190,7 +190,7 @@ jobs:
             "$h  $($_.Name)" | Set-Content "$($_.FullName).sha256" -Encoding ascii
           }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.id }}
           path: dist/*
@@ -341,7 +341,7 @@ jobs:
             shasum -a 256 "$f" > "$f.sha256"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.id }}
           path: dist/*
@@ -503,7 +503,7 @@ jobs:
           done
           ls -lh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.id }}
           path: dist/*
@@ -567,7 +567,7 @@ jobs:
             sha256sum "$f" > "$f.sha256"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android
           path: dist/*

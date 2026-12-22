@@ -3,5 +3,7 @@
 # build + installer artifacts — never commit binaries
 /installer/*.exe
 /installer/payload/
+# stray root-level build outputs (BravestSetup.exe etc.)
+/*.exe
 *.pdb
 /installer/*.WebView2/

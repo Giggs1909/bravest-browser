@@ -1,0 +1,70 @@
+name: Bug report
+description: Report a crash, broken page, or behaviour that does not match the docs.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not use this form for security vulnerabilities. Report those privately through [Security Advisories](https://github.com/Giggs1909/bravest/security/advisories/new) as described in [SECURITY.md](https://github.com/Giggs1909/bravest/blob/master/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Bravest version
+      description: From the release artifact name, the installer, or Settings.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows x64
+        - Windows ARM64
+        - macOS Apple silicon
+        - macOS Intel
+        - Linux amd64
+        - Linux arm64
+        - Android
+        - iOS
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: WebView or runtime version (desktop)
+      description: WebView2 version on Windows, macOS version, or WebKitGTK version on Linux.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, plus the URL or sample page when one is needed.
+      placeholder: |
+        1. Open Bravest
+        2. Navigate to ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots, or config
+      description: Debug-build console output, screenshots, or the relevant fields of `%APPDATA%\Bravest\config.json`. Remove anything personal.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: This is not a security vulnerability (those go through SECURITY.md).
+          required: true

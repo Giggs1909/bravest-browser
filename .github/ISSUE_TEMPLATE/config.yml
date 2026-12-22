@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Giggs1909/bravest/security/advisories/new
+    about: Report vulnerabilities privately through GitHub Security Advisories. Do not open a public issue.
+  - name: Contributing and build notes
+    url: https://github.com/Giggs1909/bravest/blob/master/docs/BUILD.md
+    about: Prerequisites, platform builds, CI lanes, and mobile build steps.

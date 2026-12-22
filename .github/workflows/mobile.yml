@@ -1,0 +1,108 @@
+name: Mobile
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'android/**'
+      - 'ios/**'
+      - '.github/workflows/mobile.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'ios/**'
+      - '.github/workflows/mobile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android debug build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "build-tools;36.0.0" "platforms;android-36"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+
+      - name: Assemble debug APK
+        run: gradle --project-dir android assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bravest-android-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS simulator build and unsigned archive
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build simulator app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project Bravest.xcodeproj \
+            -scheme Bravest \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Zip simulator app
+        working-directory: ios
+        run: |
+          APP=build/Build/Products/Debug-iphonesimulator/Bravest.app
+          test -d "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" Bravest-simulator.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bravest-ios-simulator
+          path: ios/Bravest-simulator.zip
+          if-no-files-found: error
+
+      - name: Build unsigned archive
+        working-directory: ios
+        run: |
+          xcodebuild archive \
+            -project Bravest.xcodeproj \
+            -scheme Bravest \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/Bravest.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+          {
+            echo "### Unsigned iOS archive"
+            echo "Built with CODE_SIGNING_ALLOWED=NO. It cannot be installed on a physical device; device and App Store builds require Apple signing."
+          } >> "$GITHUB_STEP_SUMMARY"

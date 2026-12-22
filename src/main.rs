@@ -7,6 +7,8 @@
 
 mod config;
 mod shields;
+// Win32 GDI PrintWindow capture; the crate has no cross-platform capture path.
+#[cfg(windows)]
 mod shot;
 
 use std::collections::HashMap;
@@ -67,8 +69,80 @@ const CHROME_HTML: &str = include_str!("chrome.html");
 // WebView2 opens a renderer per tab by default; a shell does not need that.
 // wry REPLACES the option string when this is set, so the default feature
 // list it installs has to be repeated here or the built-in pages break.
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+const BROWSER_FLAGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
 --process-per-site --renderer-process-limit=4";
+
+// why: WebView2's stock UA advertises `Edg/`, so the brand is replaced the same
+// way Brave replaces Chromium's, keeping the Chromium token for site compatibility.
+fn browser_args() -> String {
+    let mut args = String::from(BROWSER_FLAGS);
+    // The UA is full of spaces, so the value is quoted; Chromium's command-line
+    // parser strips the quotes before the switch reaches the network stack.
+    #[cfg(windows)]
+    {
+        args.push_str(" --user-agent=\"");
+        args.push_str(&user_agent());
+        args.push('"');
+    }
+    args
+}
+
+#[cfg(windows)]
+fn user_agent() -> String {
+    format!(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \
+Chrome/{}.0.0.0 Safari/537.36 Bravest/{}",
+        webview2_major(),
+        env!("CARGO_PKG_VERSION"),
+    )
+}
+
+// Evergreen WebView2 records its version in the EdgeUpdate client key: the
+// WOW6432Node copy is the one 64-bit installs carry, the plain key the 32-bit
+// ones. 159 is this machine's runtime major, used only when both reads miss.
+#[cfg(windows)]
+fn webview2_major() -> u32 {
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+
+    const KEYS: [&str; 2] = [
+        r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+        r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+    ];
+
+    let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+    for key in KEYS {
+        let subkey = wide(key);
+        let value = wide("pv");
+        let mut buf = [0u16; 64];
+        let mut size = (buf.len() * 2) as u32;
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                windows::core::PCWSTR(subkey.as_ptr()),
+                windows::core::PCWSTR(value.as_ptr()),
+                RRF_RT_REG_SZ,
+                None,
+                Some(buf.as_mut_ptr().cast()),
+                Some(&mut size),
+            )
+        };
+        if status != ERROR_SUCCESS {
+            continue;
+        }
+        // size is bytes and includes the terminator.
+        let len = (size as usize / 2).min(buf.len());
+        let text = String::from_utf16_lossy(&buf[..len]);
+        if let Some(major) = text
+            .split('.')
+            .next()
+            .and_then(|s| s.trim_end_matches('\0').parse().ok())
+        {
+            return major;
+        }
+    }
+    159
+}
 
 const START_HTML: &str = include_str!("start.html");
 const HISTORY_HTML: &str = include_str!("history.html");
@@ -430,7 +504,7 @@ impl App {
             // The menu panel hangs below the strip while it is open; the
             // webview has to be see-through there or it paints white over the page.
             .with_transparent(true)
-            .with_additional_browser_args(BROWSER_ARGS)
+            .with_additional_browser_args(browser_args())
             .with_url(page_url(
                 "chrome.html",
                 &themed(&CHROME_HTML.replace("__LION__", LION.trim()), &cfg),
@@ -555,6 +629,12 @@ impl App {
         }
     }
 
+    /// Child webviews stack in creation order off Windows, and wry exposes no
+    /// z-order call there: the chrome strip is built first, so it stays under
+    /// the pages and the menu panel needs no restacking.
+    #[cfg(not(windows))]
+    fn stack_chrome(&self, _top: bool) {}
+
     fn content_rect(&self) -> Rect {
         let h = (self.chrome_height() * self.window.scale_factor()) as u32;
         let s = self.window.inner_size();
@@ -587,7 +667,7 @@ impl App {
         let guard = Arc::clone(&self.shields);
         let builder = WebViewBuilder::new()
             .with_bounds(bounds)
-            .with_additional_browser_args(BROWSER_ARGS)
+            .with_additional_browser_args(browser_args())
             // wry disables DevTools unless asked; the menu row and F12 would
             // otherwise be dead air.
             .with_devtools(true)
@@ -989,6 +1069,12 @@ impl App {
                         }
                     }
                 }
+                // wry 0.58 exposes no cookie/cache clear on WKWebView or
+                // WebKitGTK, so say what did not happen instead of failing mute.
+                #[cfg(not(windows))]
+                {
+                    self.notify("clear browsing data: not supported on this platform");
+                }
             }
             "clear_history" => {
                 self.cfg.history.clear();
@@ -1142,6 +1228,7 @@ impl App {
                 }
             }
             "print" => {
+                #[cfg(windows)]
                 if let Some(t) = self.active_tab() {
                     // WebView2 ignores page window.print(); ShowPrintUI is the
                     // only path that raises the system print dialog.
@@ -1152,6 +1239,12 @@ impl App {
                             eprintln!("Bravest: print dialog failed: {e}");
                         }
                     }
+                }
+                // WebKit's print UI is reached through the webview's own
+                // window object, not through wry; no binding exists yet.
+                #[cfg(not(windows))]
+                {
+                    self.notify("print: system print dialog is not supported on this platform");
                 }
             }
             // Same panel the right-click opens, raised through the title
@@ -1434,16 +1527,32 @@ impl App {
         }
     }
 
+    /// Platform stubs report through here: one line to stderr for the terminal
+    /// and one `console.log` in the chrome webview, so a command that has no
+    /// native path on this OS says so instead of doing nothing.
+    #[cfg(not(windows))]
+    fn notify(&self, msg: &str) {
+        eprintln!("Bravest: {msg}");
+        let lit = serde_json::to_string(msg).unwrap_or_else(|_| "\"\"".into());
+        let _ = self.chrome.evaluate_script(&format!("console.log({lit})"));
+    }
+
     fn screenshot(&self) {
-        let dir = config::pictures_dir();
-        let skip = (self.chrome_height() * self.window.scale_factor()) as i32;
         #[cfg(windows)]
         {
+            let dir = config::pictures_dir();
+            let skip = (self.chrome_height() * self.window.scale_factor()) as i32;
             let hwnd = self.chrome.hwnd().0;
             match shot::capture(hwnd, skip, &dir) {
                 Ok(path) => println!("Bravest: screenshot saved to {}", path.display()),
                 Err(e) => eprintln!("Bravest: screenshot failed: {e}"),
             }
+        }
+        // wry 0.58 has no viewport capture on WKWebView or WebKitGTK, and the
+        // only capture path in this crate is Win32 PrintWindow.
+        #[cfg(not(windows))]
+        {
+            self.notify("screenshot: not supported on this platform");
         }
     }
 
@@ -2368,6 +2477,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn browser_args_carry_a_bravest_user_agent() {
+        let args = browser_args();
+        assert!(args.starts_with(BROWSER_FLAGS), "{args}");
+        #[cfg(windows)]
+        {
+            assert!(args.contains("--user-agent=\""), "{args}");
+            // The whole point: no Edge token anywhere in the string.
+            assert!(!args.contains("Edg/"), "{args}");
+            assert!(webview2_major() > 100, "registry major did not parse");
+            assert!(
+                args.ends_with(&format!(
+                    "Chrome/{}.0.0.0 Safari/537.36 Bravest/{}\"",
+                    webview2_major(),
+                    env!("CARGO_PKG_VERSION")
+                )),
+                "{args}"
+            );
+        }
+        #[cfg(not(windows))]
+        assert!(!args.contains("--user-agent"), "{args}");
+    }
+
+    #[test]
     fn search_base_defaults_to_bravest_search() {
         assert_eq!(search_base(""), SEARCH);
         assert_eq!(search_base("google"), "https://www.google.com/search?q=");
@@ -2571,6 +2703,7 @@ fn main() {
     // desktop shows through it. Drop the shadow and the client fills the whole
     // rect edge to edge. Resizing still works through the RESIZABLE +
     // WM_NCHITTEST border path and chrome.html's own drag strips.
+    #[cfg(windows)]
     {
         use tao::platform::windows::WindowExtWindows;
         window.set_undecorated_shadow(false);

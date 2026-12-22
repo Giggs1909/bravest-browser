@@ -9,32 +9,55 @@
 // window behind the wizard.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(windows)]
 use std::env;
+#[cfg(windows)]
 use std::fs;
+#[cfg(windows)]
 use std::io::Write;
+#[cfg(windows)]
 use std::os::windows::process::CommandExt;
+#[cfg(windows)]
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
 use std::process::Command;
+#[cfg(windows)]
 use std::time::Duration;
 
+#[cfg(windows)]
 use base64::Engine as _;
+#[cfg(windows)]
 use tao::dpi::{LogicalPosition, LogicalSize};
+#[cfg(windows)]
 use tao::event::Event;
+#[cfg(windows)]
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
+#[cfg(windows)]
 use tao::platform::windows::WindowExtWindows;
+#[cfg(windows)]
 use tao::window::WindowBuilder;
+#[cfg(windows)]
 use url::Url;
+#[cfg(windows)]
 use wry::dpi::{PhysicalPosition, PhysicalSize};
+#[cfg(windows)]
 use wry::{Rect, WebViewBuilder};
 
+#[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+#[cfg(windows)]
 const VERSION: &str = "159.1.101.63";
+#[cfg(windows)]
 const SETUP_HTML: &str = include_str!("../setup.html");
+#[cfg(windows)]
 const LION_PNG: &[u8] = include_bytes!("../../assets/lion-orange-256.png");
+#[cfg(windows)]
 const PAYLOAD: &[u8] = include_bytes!("../../installer/payload/bravest.exe");
+#[cfg(windows)]
 const COPY_CHUNK: usize = 64 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg(windows)]
 enum Phase {
     Idle,
     Picking,
@@ -43,6 +66,7 @@ enum Phase {
     Failed,
 }
 
+#[cfg(windows)]
 enum Msg {
     Step(u32, String),
     Done(Result<(), String>),
@@ -50,34 +74,41 @@ enum Msg {
     Ipc(String),
 }
 
+#[cfg(windows)]
 fn local_appdata() -> PathBuf {
     PathBuf::from(env::var("LOCALAPPDATA").unwrap_or_default())
 }
 
+#[cfg(windows)]
 fn roaming_appdata() -> PathBuf {
     PathBuf::from(env::var("APPDATA").unwrap_or_default())
 }
 
 /// Real Brave keeps its own folder; Bravest gets a sibling so both products can
 /// be installed side by side without either one overwriting the other.
+#[cfg(windows)]
 fn install_dir() -> PathBuf {
     target_for(&local_appdata())
 }
 
 /// The "Change" picker selects a base folder; the app always lands in
 /// `<base>\Bravest\Application` so uninstall and shortcuts keep one shape.
+#[cfg(windows)]
 fn target_for(base: &Path) -> PathBuf {
     base.join("Bravest").join("Application")
 }
 
+#[cfg(windows)]
 fn app_exe(dir: &Path) -> PathBuf {
     dir.join("bravest.exe")
 }
 
+#[cfg(windows)]
 fn setup_copy(dir: &Path) -> PathBuf {
     dir.join("bravest-setup.exe")
 }
 
+#[cfg(windows)]
 fn start_menu_lnk() -> PathBuf {
     roaming_appdata()
         .join("Microsoft")
@@ -87,6 +118,7 @@ fn start_menu_lnk() -> PathBuf {
         .join("Bravest.lnk")
 }
 
+#[cfg(windows)]
 fn desktop_lnk() -> PathBuf {
     let profile = PathBuf::from(env::var("USERPROFILE").unwrap_or_default());
     let direct = profile.join("Desktop");
@@ -97,10 +129,12 @@ fn desktop_lnk() -> PathBuf {
     }
 }
 
+#[cfg(windows)]
 fn uninstall_key() -> &'static str {
     r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Bravest"
 }
 
+#[cfg(windows)]
 fn reg(args: &[String]) -> bool {
     Command::new("reg")
         .args(args)
@@ -110,6 +144,7 @@ fn reg(args: &[String]) -> bool {
         .unwrap_or(false)
 }
 
+#[cfg(windows)]
 fn write_registry(dir: &Path) -> Result<(), String> {
     let key = uninstall_key();
     let icon = format!("\"{}\"", app_exe(dir).display());
@@ -148,6 +183,7 @@ fn write_registry(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
 fn create_shortcut(lnk: &Path, target: &Path, workdir: &Path) -> Result<(), String> {
     if let Some(parent) = lnk.parent() {
         let _ = fs::create_dir_all(parent);
@@ -177,6 +213,7 @@ fn create_shortcut(lnk: &Path, target: &Path, workdir: &Path) -> Result<(), Stri
 /// Writes the embedded browser in 64 KiB slices, reporting progress after each
 /// one. The 6 ms beat keeps the bar visibly moving instead of snapping to the
 /// end; the total cost is under a second for the 9 MB payload.
+#[cfg(windows)]
 fn write_payload(dest: &Path, proxy: &EventLoopProxy<Msg>) -> Result<(), String> {
     let mut file = fs::File::create(dest).map_err(|e| format!("cannot write app files: {e}"))?;
     let total_chunks = PAYLOAD.len().div_ceil(COPY_CHUNK).max(1);
@@ -191,6 +228,7 @@ fn write_payload(dest: &Path, proxy: &EventLoopProxy<Msg>) -> Result<(), String>
     Ok(())
 }
 
+#[cfg(windows)]
 fn install(dir: &Path, proxy: &EventLoopProxy<Msg>) -> Result<(), String> {
     let step = |pct: u32, label: &str| {
         let _ = proxy.send_event(Msg::Step(pct, label.to_string()));
@@ -222,6 +260,7 @@ fn install(dir: &Path, proxy: &EventLoopProxy<Msg>) -> Result<(), String> {
 
 /// The installed copy of the uninstaller lives inside the folder it deletes;
 /// a standalone `BravestSetup.exe --uninstall` falls back to the default path.
+#[cfg(windows)]
 fn uninstall_target() -> PathBuf {
     if let Ok(me) = env::current_exe() {
         let named_copy = me
@@ -240,6 +279,7 @@ fn uninstall_target() -> PathBuf {
     install_dir()
 }
 
+#[cfg(windows)]
 fn uninstall() {
     let _ = fs::remove_file(start_menu_lnk());
     let _ = fs::remove_file(desktop_lnk());
@@ -261,6 +301,7 @@ fn uninstall() {
         .spawn();
 }
 
+#[cfg(windows)]
 fn launch_app(dir: &Path) {
     let exe = app_exe(dir);
     if exe.is_file() {
@@ -270,6 +311,7 @@ fn launch_app(dir: &Path) {
 
 /// Native folder picker for the "Change" link. Runs on its own thread with a
 /// single-threaded COM apartment and returns the chosen base folder.
+#[cfg(windows)]
 fn pick_folder(owner: isize, start: &Path) -> Option<PathBuf> {
     use windows::core::{w, HSTRING, IUnknown, PWSTR};
     use windows::Win32::Foundation::HWND;
@@ -327,6 +369,7 @@ fn pick_folder(owner: isize, start: &Path) -> Option<PathBuf> {
 
 /// wry hands `with_html` a `data:` URL and Chromium refuses top-level `data:`
 /// navigation, so the wizard is materialised on disk and loaded over `file:`.
+#[cfg(windows)]
 fn page_url(html: &str) -> String {
     let dir = roaming_appdata().join("Bravest");
     let _ = fs::create_dir_all(&dir);
@@ -337,10 +380,12 @@ fn page_url(html: &str) -> String {
         .unwrap_or_else(|_| "about:blank".into())
 }
 
+#[cfg(windows)]
 fn js_str(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into())
 }
 
+#[cfg(windows)]
 fn html_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
@@ -356,9 +401,33 @@ fn html_escape(s: &str) -> String {
     out
 }
 
+// The installer is a Windows-only target; this stub keeps the bin linkable
+// everywhere so a full-target build works on macOS and Linux.
+#[cfg(not(windows))]
+fn main() {}
+
+// Build-time switch: `BRAVEST_SILENT=1` produces the "SilentSetup" asset, which
+// installs with no window unless `/U` is passed. Same code path, distinct bytes.
+#[cfg(windows)]
+const SILENT_DEFAULT: bool = option_env!("BRAVEST_SILENT").is_some();
+
+#[cfg(windows)]
 fn main() {
     if env::args().any(|a| a == "--uninstall") {
         uninstall();
+        return;
+    }
+
+    let silent = SILENT_DEFAULT || env::args().any(|a| a == "/S" || a == "--silent");
+    if silent {
+        let event_loop = EventLoopBuilder::<Msg>::with_user_event().build();
+        let proxy = event_loop.create_proxy();
+        let dir = install_dir();
+        if let Err(e) = install(&dir, &proxy) {
+            eprintln!("Bravest setup failed: {e}");
+            std::process::exit(1);
+        }
+        launch_app(&dir);
         return;
     }
 

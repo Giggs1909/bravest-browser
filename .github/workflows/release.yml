@@ -1,0 +1,632 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'debug'
+      - 'pre-release'
+      - 'v*'
+    branches:
+      - master
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'build.rs'
+      - 'assets/**'
+      - 'android/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Force channel: release | prerelease | debug | dev'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    name: Channel and version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.detect.outputs.version }}
+      channel: ${{ steps.detect.outputs.channel }}
+      prerelease: ${{ steps.detect.outputs.prerelease }}
+      make_latest: ${{ steps.detect.outputs.make_latest }}
+      publish: ${{ steps.detect.outputs.publish }}
+      android_code: ${{ steps.detect.outputs.android_code }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: detect
+        name: Detect channel
+        shell: bash
+        env:
+          REF: ${{ github.ref }}
+          IN_CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          tag=""
+          case "$REF" in
+            refs/tags/*) tag="${REF#refs/tags/}" ;;
+          esac
+
+          channel="dev"
+          publish="false"
+          if [ -n "$tag" ]; then
+            publish="true"
+            case "$tag" in
+              debug*) channel="debug" ;;
+              pre-release*|*-pre*|*-rc*) channel="prerelease" ;;
+              v[0-9]*) channel="release" ;;
+            esac
+          fi
+          if [ -n "${IN_CHANNEL:-}" ]; then channel="$IN_CHANNEL"; fi
+
+          version=""
+          if [ "$channel" = "release" ] || [ "$channel" = "prerelease" ]; then
+            version="${tag#v}"
+            version="${version%%-*}"
+          fi
+          if [ -z "$version" ]; then
+            version=$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' Cargo.toml | head -n1)
+          fi
+          [ -n "$version" ] || { echo "cannot determine version" >&2; exit 1; }
+
+          pre="true"
+          latest="false"
+          if [ "$channel" = "release" ]; then pre="false"; latest="true"; fi
+          if [ "$publish" = "false" ]; then latest="false"; fi
+
+          IFS=. read -r a b c <<< "$version"
+          code=$(( ${a:-0} * 10000 + ${b:-0} * 100 + ${c:-0} ))
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+          echo "make_latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "android_code=$code" >> "$GITHUB_OUTPUT"
+          echo "version=$version channel=$channel prerelease=$pre make_latest=$latest publish=$publish android_code=$code"
+
+  windows:
+    name: Windows ${{ matrix.id }}
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: windows-x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            tag: win32-x64
+            setup: BravestBrowserStandaloneSetup.exe
+            silent: BravestBrowserStandaloneSilentSetup.exe
+          - id: windows-arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            tag: win32-arm64
+            setup: BravestBrowserStandaloneSetupArm64.exe
+            silent: BravestBrowserStandaloneSilentSetupArm64.exe
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VER: ${{ needs.meta.outputs.version }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.id }}
+
+      - name: Build release binary
+        run: cargo build --release --target $env:TARGET
+
+      - name: Stage portable package
+        run: |
+          $exe = "target/$env:TARGET/release/bravest.exe"
+          if (-not (Test-Path $exe)) { throw "missing $exe" }
+          New-Item -ItemType Directory -Force -Path "stage/bravest","dist" | Out-Null
+          Copy-Item $exe "stage/bravest/Bravest.exe"
+          @(
+            "Bravest $env:VER (${{ matrix.tag }})"
+            ""
+            "Run Bravest.exe directly. It needs the Microsoft Edge WebView2 Runtime,"
+            "which ships with Windows 11 and installs once on Windows 10."
+            "Portable build: no installer, no registry writes, no uninstall entry."
+          ) | Set-Content "stage/bravest/README.txt" -Encoding utf8
+          Compress-Archive -Path "stage/bravest" -DestinationPath "dist/bravest-v$env:VER-${{ matrix.tag }}.zip" -Force
+
+      - name: Build symbols
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: 'false'
+          CARGO_PROFILE_RELEASE_DEBUG: 'true'
+          CARGO_PROFILE_RELEASE_LTO: 'false'
+        run: |
+          cargo build --release --target $env:TARGET --target-dir target-symbols
+          $pdb = Get-ChildItem "target-symbols/$env:TARGET/release" -Filter *.pdb -ErrorAction SilentlyContinue
+          if (-not $pdb) { throw "no pdb produced" }
+          New-Item -ItemType Directory -Force -Path "sym" | Out-Null
+          $pdb | Copy-Item -Destination "sym" -Force
+          Compress-Archive -Path "sym/*" -DestinationPath "dist/bravest-v$env:VER-${{ matrix.tag }}-symbols.zip" -Force
+
+      - name: Build installer
+        run: |
+          Copy-Item "target/$env:TARGET/release/bravest.exe" "installer/payload/bravest.exe" -Force
+          cargo build --release --features installer --bin bravest-setup --target $env:TARGET
+          $setup = "target/$env:TARGET/release/bravest-setup.exe"
+          if (-not (Test-Path $setup)) { throw "missing $setup" }
+          Copy-Item $setup "dist/${{ matrix.setup }}" -Force
+
+      - name: Build silent installer
+        env:
+          BRAVEST_SILENT: '1'
+        run: |
+          cargo build --release --features installer --bin bravest-setup --target $env:TARGET
+          Copy-Item "target/$env:TARGET/release/bravest-setup.exe" "dist/${{ matrix.silent }}" -Force
+
+      - name: Per-artifact checksums
+        run: |
+          Get-ChildItem dist -File | Where-Object { $_.Name -notlike '*.sha256' } | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)" | Set-Content "$($_.FullName).sha256" -Encoding ascii
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.id }}
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: macOS ${{ matrix.id }}
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: macos-arm64
+            runner: macos-latest
+            target: aarch64-apple-darwin
+            arch: arm64
+          - id: macos-x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            arch: x64
+          - id: macos-universal
+            runner: macos-latest
+            target: universal
+            arch: universal
+    runs-on: ${{ matrix.runner }}
+    env:
+      VER: ${{ needs.meta.outputs.version }}
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+      MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+      MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+      MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.id }}
+
+      - name: Build (single arch)
+        if: matrix.id != 'macos-universal'
+        run: cargo build --release --target "$TARGET"
+
+      - name: Build (universal)
+        if: matrix.id == 'macos-universal'
+        run: |
+          set -euo pipefail
+          cargo build --release --target aarch64-apple-darwin --target-dir target-u-arm64
+          cargo build --release --target x86_64-apple-darwin --target-dir target-u-x64
+
+      - name: Assemble Bravest.app
+        run: |
+          set -euo pipefail
+          APP=stage/Bravest.app
+          rm -rf stage && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          if [ "${{ matrix.id }}" = "macos-universal" ]; then
+            lipo -create \
+              target-u-arm64/aarch64-apple-darwin/release/bravest \
+              target-u-x64/x86_64-apple-darwin/release/bravest \
+              -output "$APP/Contents/MacOS/bravest"
+          else
+            cp "target/$TARGET/release/bravest" "$APP/Contents/MacOS/bravest"
+          fi
+          chmod 755 "$APP/Contents/MacOS/bravest"
+          cp assets/lion-orange-256.png "$APP/Contents/Resources/AppIcon.png"
+          cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Bravest</string>
+            <key>CFBundleDisplayName</key><string>Bravest</string>
+            <key>CFBundleExecutable</key><string>bravest</string>
+            <key>CFBundleIdentifier</key><string>dev.bravest.browser</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>__VERSION__</string>
+            <key>CFBundleVersion</key><string>__VERSION__</string>
+            <key>CFBundleIconFile</key><string>AppIcon</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          sed -i '' "s/__VERSION__/$VER/g" "$APP/Contents/Info.plist"
+
+      - name: Sign
+        run: |
+          set -euo pipefail
+          APP=stage/Bravest.app
+          if [ -n "${MACOS_CERT_P12:-}" ]; then
+            KEYCHAIN="$(mktemp -d)/build.keychain"
+            echo "$MACOS_CERT_P12" | openssl base64 -d -A -out /tmp/bravest-cert.p12
+            security create-keychain -p actions "$KEYCHAIN"
+            security default-keychain -s "$KEYCHAIN"
+            security unlock-keychain -p actions "$KEYCHAIN"
+            security import /tmp/bravest-cert.p12 -k "$KEYCHAIN" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k actions "$KEYCHAIN" >/dev/null
+            codesign --force --deep --options runtime --timestamp --sign "$MACOS_SIGN_IDENTITY" "$APP"
+            if [ -n "${MACOS_NOTARY_APPLE_ID:-}" ]; then
+              ditto -c -k --keepParent "$APP" /tmp/bravest-notarize.zip
+              xcrun notarytool submit /tmp/bravest-notarize.zip \
+                --apple-id "$MACOS_NOTARY_APPLE_ID" \
+                --password "$MACOS_NOTARY_PASSWORD" \
+                --team-id "$MACOS_NOTARY_TEAM_ID" --wait
+              xcrun stapler staple "$APP"
+            fi
+          else
+            codesign --force --deep --sign - "$APP"
+          fi
+
+      - name: Package dmg, pkg, zip
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          hdiutil create -volname Bravest -srcfolder stage/Bravest.app -ov -format UDZO "dist/Bravest-Browser-$ARCH.dmg"
+          if [ "$ARCH" != "universal" ]; then
+            ditto -c -k --keepParent stage/Bravest.app "dist/bravest-v$VER-darwin-$ARCH.zip"
+          fi
+          rm -rf pkgroot && mkdir -p pkgroot/Applications
+          cp -R stage/Bravest.app pkgroot/Applications/
+          pkgbuild --root pkgroot --identifier dev.bravest.browser --version "$VER" --install-location / "dist/Bravest-Browser-$ARCH.pkg"
+
+      - name: Build symbols
+        if: matrix.id != 'macos-universal'
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: 'false'
+          CARGO_PROFILE_RELEASE_DEBUG: 'true'
+          CARGO_PROFILE_RELEASE_LTO: 'false'
+        run: |
+          set -euo pipefail
+          cargo build --release --target "$TARGET" --target-dir target-symbols
+          dsymutil "target-symbols/$TARGET/release/bravest" -o "stage/bravest.dSYM"
+          (cd stage && zip -qry "../dist/bravest-v$VER-darwin-$ARCH-symbols.zip" bravest.dSYM)
+
+      - name: Per-artifact checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in *; do
+            case "$f" in *.sha256) continue ;; esac
+            shasum -a 256 "$f" > "$f.sha256"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.id }}
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux ${{ matrix.id }}
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: linux-amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            rpm_arch: x86_64
+          - id: linux-arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            rpm_arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    env:
+      VER: ${{ needs.meta.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+      RPM_ARCH: ${{ matrix.rpm_arch }}
+      DEB_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf rpm zip
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.id }}
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Package portable zip
+        run: |
+          set -euo pipefail
+          mkdir -p stage/bravest dist
+          cp target/release/bravest stage/bravest/bravest
+          chmod 755 stage/bravest/bravest
+          cat > stage/bravest/README.txt <<'TXT'
+          Bravest for Linux. Run ./bravest. Needs libwebkit2gtk-4.1-0 and libgtk-3-0.
+          Portable build: no package manager, no desktop entry.
+          TXT
+          (cd stage && zip -qry "../dist/bravest-v$VER-linux-$ARCH.zip" bravest)
+
+      - name: Build symbols
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: 'false'
+          CARGO_PROFILE_RELEASE_DEBUG: 'true'
+          CARGO_PROFILE_RELEASE_LTO: 'false'
+        run: |
+          set -euo pipefail
+          cargo build --release --target-dir target-symbols
+          mkdir -p sym
+          cp target-symbols/release/bravest sym/bravest.debug
+          (cd sym && zip -qry "../dist/bravest-v$VER-linux-$ARCH-symbols.zip" bravest.debug)
+
+      - name: Build deb
+        run: |
+          set -euo pipefail
+          rm -rf pkgroot && mkdir -p pkgroot/DEBIAN pkgroot/usr/bin \
+            pkgroot/usr/share/applications \
+            pkgroot/usr/share/icons/hicolor/256x256/apps
+          install -m 755 target/release/bravest pkgroot/usr/bin/bravest
+          install -m 644 assets/lion-orange-256.png pkgroot/usr/share/icons/hicolor/256x256/apps/bravest.png
+          cat > pkgroot/usr/share/applications/bravest.desktop <<'DESKTOP'
+          [Desktop Entry]
+          Type=Application
+          Name=Bravest
+          Comment=Private, fast web browser
+          Exec=bravest %U
+          Icon=bravest
+          Terminal=false
+          Categories=Network;WebBrowser;
+          StartupWMClass=bravest
+          MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+          DESKTOP
+          cat > pkgroot/DEBIAN/control <<CONTROL
+          Package: bravest-browser
+          Version: $VER
+          Architecture: $DEB_ARCH
+          Maintainer: Bravest <bravest@users.noreply.github.com>
+          Section: web
+          Priority: optional
+          Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+          Description: Bravest browser
+           Private, fast web browser with built-in ad and tracker blocking.
+          CONTROL
+          cat > pkgroot/DEBIAN/postinst <<'POSTINST'
+          #!/bin/sh
+          set -e
+          command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications || true
+          command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+          POSTINST
+          cat > pkgroot/DEBIAN/postrm <<'POSTRM'
+          #!/bin/sh
+          set -e
+          command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications || true
+          POSTRM
+          chmod 755 pkgroot/DEBIAN/postinst pkgroot/DEBIAN/postrm
+          dpkg-deb --build --root-owner-group pkgroot "dist/bravest-browser_${VER}_${DEB_ARCH}.deb"
+
+      - name: Build rpm
+        run: |
+          set -euo pipefail
+          rm -rf rpmbuild && mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          install -m 755 target/release/bravest rpmbuild/SOURCES/bravest
+          cp pkgroot/usr/share/applications/bravest.desktop rpmbuild/SOURCES/bravest.desktop
+          cp pkgroot/usr/share/icons/hicolor/256x256/apps/bravest.png rpmbuild/SOURCES/bravest.png
+          cat > rpmbuild/SPECS/bravest-browser.spec <<SPEC
+          %define __os_install_post %{nil}
+          %define debug_package %{nil}
+          %define _build_id_links none
+          Name: bravest-browser
+          Version: $VER
+          Release: 1
+          Summary: Bravest browser
+          License: MPL-2.0
+          URL: https://github.com/Giggs1909/bravest
+          BuildArch: $RPM_ARCH
+          AutoReqProv: no
+
+          %description
+          Bravest is a private, fast web browser with built-in ad and tracker blocking.
+
+          %install
+          mkdir -p %{buildroot}/usr/bin %{buildroot}/usr/share/applications %{buildroot}/usr/share/icons/hicolor/256x256/apps
+          install -m 755 %{_sourcedir}/bravest %{buildroot}/usr/bin/bravest
+          install -m 644 %{_sourcedir}/bravest.desktop %{buildroot}/usr/share/applications/bravest.desktop
+          install -m 644 %{_sourcedir}/bravest.png %{buildroot}/usr/share/icons/hicolor/256x256/apps/bravest.png
+
+          %files
+          /usr/bin/bravest
+          /usr/share/applications/bravest.desktop
+          /usr/share/icons/hicolor/256x256/apps/bravest.png
+          SPEC
+          rpmbuild -bb --define "_topdir $PWD/rpmbuild" rpmbuild/SPECS/bravest-browser.spec
+          cp "rpmbuild/RPMS/$RPM_ARCH/bravest-browser-$VER-1.$RPM_ARCH.rpm" "dist/bravest-browser-$VER-1.$RPM_ARCH.rpm"
+
+      - name: Per-artifact checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in *; do
+            case "$f" in *.sha256) continue ;; esac
+            sha256sum "$f" > "$f.sha256"
+          done
+          ls -lh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.id }}
+          path: dist/*
+          if-no-files-found: error
+
+  android:
+    name: Android
+    needs: meta
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "build-tools;36.0.0" "platforms;android-36"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+
+      - name: Build APK splits and AAB
+        env:
+          BRAVEST_VERSION: ${{ needs.meta.outputs.version }}
+          BRAVEST_VERSION_CODE: ${{ needs.meta.outputs.android_code }}
+          KEYSTORE_FILE: ${{ secrets.KEYSTORE_FILE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle --project-dir android assembleRelease bundleRelease --no-daemon --stacktrace
+
+      - name: Collect and verify APKs
+        run: |
+          set -euo pipefail
+          OUT=android/app/build/outputs/apk/release
+          mkdir -p dist
+          cp "$OUT/app-arm64-v8a-release.apk" dist/BravestMonoarm64.apk
+          cp "$OUT/app-armeabi-v7a-release.apk" dist/BravestMonoarm.apk
+          cp "$OUT/app-x86_64-release.apk" dist/BravestMonox64.apk
+          cp "$OUT/app-x86-release.apk" dist/BravestMonox86.apk
+          cp "$OUT/app-universal-release.apk" dist/Bravestarm64Universal.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab dist/BravestUniversal.aab
+          for apk in dist/*.apk; do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
+          done
+          ls -lh dist
+
+      - name: Per-artifact checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in *; do
+            case "$f" in *.sha256) continue ;; esac
+            sha256sum "$f" > "$f.sha256"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [meta, windows, macos, linux, android]
+    if: needs.meta.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Combined SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd release-assets
+          rm -f SHA256SUMS.txt
+          find . -maxdepth 1 -type f ! -name '*.sha256' ! -name 'SHA256SUMS.txt' -printf '%f\n' \
+            | sort \
+            | while read -r f; do sha256sum "$f"; done > SHA256SUMS.txt
+          wc -l SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Bravest ${{ needs.meta.outputs.version }} (${{ needs.meta.outputs.channel }})
+          tag_name: ${{ github.ref_name }}
+          prerelease: ${{ needs.meta.outputs.prerelease }}
+          make_latest: ${{ needs.meta.outputs.make_latest }}
+          generate_release_notes: true
+          files: release-assets/*
+          body: |
+            Bravest ${{ needs.meta.outputs.version }} — channel `${{ needs.meta.outputs.channel }}`
+
+            ## Channels
+            | Tag | Channel | Latest |
+            | --- | --- | --- |
+            | `vX.Y.Z` | Release | yes |
+            | `pre-release`, `vX.Y.Z-rc1` | Pre-release | no |
+            | `debug` | Debug | no |
+
+            ## Uploaded matrix
+            Every artifact ships with a matching `.sha256` file plus a combined `SHA256SUMS.txt`.
+
+            | Platform | Artifacts |
+            | --- | --- |
+            | Windows x64 | `bravest-v${{ needs.meta.outputs.version }}-win32-x64.zip`, `-symbols.zip`, `BravestBrowserStandaloneSetup.exe`, `BravestBrowserStandaloneSilentSetup.exe` |
+            | Windows arm64 | same set, `win32-arm64`, `...Arm64.exe` |
+            | macOS arm64 / x64 | `Bravest-Browser-<arch>.dmg`, `.pkg`, `bravest-v${{ needs.meta.outputs.version }}-darwin-<arch>.zip`, `-symbols.zip` |
+            | macOS universal | `Bravest-Browser-universal.dmg`, `Bravest-Browser-universal.pkg` |
+            | Linux amd64 / arm64 | `bravest-browser_<ver>_<arch>.deb`, `bravest-browser-<ver>-1.<rpmarch>.rpm`, `bravest-v${{ needs.meta.outputs.version }}-linux-<arch>.zip`, `-symbols.zip` |
+            | Android | `Bravestarm64Universal.apk`, `BravestMonoarm.apk`, `BravestMonoarm64.apk`, `BravestMonox64.apk`, `BravestMonox86.apk`, `BravestUniversal.aab` |
+
+            ## Signing status
+
+            - **Windows** — unsigned. SmartScreen shows "More info" -> "Run anyway" on first launch.
+            - **macOS** — ad-hoc signed unless `MACOS_*` secrets are configured, then Developer ID signed and notarized.
+            - **Linux** — needs `libwebkit2gtk-4.1-0` and `libgtk-3-0` at runtime.
+            - **Android** — signed with the debug key when keystore secrets are absent; the APKs still install with "Unknown sources" enabled.
+            - **Silent installer** — `BravestBrowserStandaloneSilentSetup.exe` installs with no window. The non-silent installer honours `/S` for the same behaviour.
+
+            ## Deliberate gaps
+
+            No `policy_templates.zip`: Bravest has no enterprise policy engine to template. No PGP `.asc` signatures: there is no project signing key. No 32-bit Windows build: the WebView2 x86 runtime is being retired.

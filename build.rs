@@ -10,6 +10,12 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/icon.rc");
     println!("cargo:rerun-if-changed=assets/bravest.ico");
 
+    // .rc resources are a PE concept and windres only exists on Windows; every
+    // other target builds without the icon and version block.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+
     let Ok(out_dir) = env::var("OUT_DIR") else { return };
     let obj = PathBuf::from(out_dir).join("icon.o");
     let windres = env::var("WINDRES").unwrap_or_else(|_| "windres".to_string());

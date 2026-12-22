@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<title>Bravest</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #000000;
+    --surface: #111111;
+    --stroke: #242424;
+    --text: #ffffff;
+    --muted: #8a8a8a;
+    --accent: #fb542b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+  }
+  main { width: 100%; max-width: 560px; }
+  .hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 28px 0 22px; }
+  .mark {
+    width: 76px; height: 76px; border-radius: 22px;
+    border: 2px solid var(--accent); background: #050505;
+    display: grid; place-items: center;
+    font-size: 46px; font-weight: 900; line-height: 1;
+    letter-spacing: -2px; color: var(--text);
+    box-shadow: 0 0 0 1px #1b1b1b;
+  }
+  .mark span { color: var(--accent); }
+  h1 { margin: 16px 0 4px; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; }
+  .tagline { margin: 0; color: var(--muted); font-size: 14px; }
+  form.search {
+    display: flex; gap: 8px; margin: 22px 0 8px;
+    background: var(--surface); border: 1px solid var(--stroke);
+    border-radius: 16px; padding: 6px;
+  }
+  form.search input {
+    flex: 1; min-width: 0; height: 48px; padding: 0 14px;
+    border: 0; outline: 0; background: transparent; color: var(--text);
+    font-size: 16px;
+  }
+  form.search input::placeholder { color: #777777; }
+  form.search button {
+    height: 48px; padding: 0 18px; border: 0; border-radius: 12px;
+    background: var(--accent); color: #ffffff; font-size: 15px; font-weight: 700;
+  }
+  .tiles {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px; margin-top: 18px;
+  }
+  a.tile {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 72px; padding: 14px;
+    background: var(--surface); border: 1px solid var(--stroke);
+    border-radius: 16px; color: var(--text); text-decoration: none;
+  }
+  a.tile:active { background: #1c1c1c; }
+  .tile .icon {
+    width: 38px; height: 38px; flex: 0 0 38px; border-radius: 12px;
+    display: grid; place-items: center;
+    background: #1c1c1c; color: var(--accent);
+    font-size: 18px; font-weight: 800;
+  }
+  .tile .name { font-size: 15px; font-weight: 650; line-height: 1.2; }
+  .tile .host { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  footer { margin-top: 24px; text-align: center; font-size: 12px; color: #666666; }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div class="mark" aria-hidden="true">B<span>.</span></div>
+    <h1>Bravest</h1>
+    <p class="tagline">Private search. Fast tabs. Pure black.</p>
+  </section>
+
+  <form class="search" action="https://search.brave.com/search" method="get">
+    <input type="search" name="q" placeholder="Search with Brave" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search with Brave">
+    <button type="submit">Search</button>
+  </form>
+
+  <nav class="tiles" aria-label="Favorites">
+    <a class="tile" href="https://brave.com/">
+      <span class="icon" aria-hidden="true">B</span>
+      <span><span class="name">Brave</span><br><span class="host">brave.com</span></span>
+    </a>
+    <a class="tile" href="https://search.brave.com/">
+      <span class="icon" aria-hidden="true">S</span>
+      <span><span class="name">Brave Search</span><br><span class="host">search.brave.com</span></span>
+    </a>
+    <a class="tile" href="https://github.com/">
+      <span class="icon" aria-hidden="true">G</span>
+      <span><span class="name">GitHub</span><br><span class="host">github.com</span></span>
+    </a>
+    <a class="tile" href="https://youtube.com/">
+      <span class="icon" aria-hidden="true">▶</span>
+      <span><span class="name">YouTube</span><br><span class="host">youtube.com</span></span>
+    </a>
+    <a class="tile" href="https://reddit.com/">
+      <span class="icon" aria-hidden="true">R</span>
+      <span><span class="name">Reddit</span><br><span class="host">reddit.com</span></span>
+    </a>
+    <a class="tile" href="https://wikipedia.org/">
+      <span class="icon" aria-hidden="true">W</span>
+      <span><span class="name">Wikipedia</span><br><span class="host">wikipedia.org</span></span>
+    </a>
+  </nav>
+
+  <footer>Bravest for Android</footer>
+</main>
+</body>
+</html>

@@ -2,16 +2,29 @@
 name = "bravest"
 version = "0.1.0"
 edition = "2024"
+description = "A Brave-style browser shell in Rust: tao window, wry child webviews, Shields engine."
+authors = ["Giggs1909"]
+license = "MPL-2.0"
+repository = "https://github.com/Giggs1909/bravest"
+keywords = ["browser", "webview", "wry", "brave"]
+categories = ["gui", "web-programming"]
+
+[features]
+default = []
+# The installer embeds installer/payload/bravest.exe via include_bytes!, so it
+# can only be built after a release build has been copied into that folder.
+installer = []
 
 [[bin]]
 name = "bravest"
 path = "src/main.rs"
 
-# The installer. Embeds installer/payload/bravest.exe via include_bytes!, so it
-# must be built after the release build has been copied into that folder.
+# The installer. Windows-only by design and needs the release payload present,
+# so it stays behind a feature instead of breaking every default build.
 [[bin]]
 name = "bravest-setup"
 path = "src/bin/setup.rs"
+required-features = ["installer"]
 
 [dependencies]
 adblock = { version = "0.13.10", features = ["css-validation"] }
@@ -20,9 +33,13 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tao = "0.38.0"
 url = "2.5.9"
-webview2-com = "0.39.1"
-windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Com", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 wry = { version = "0.58.2", features = ["devtools"] }
+
+# WebView2 COM interop and the raw Win32 calls behind it. Nothing outside a
+# `cfg(windows)` item may name these types.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39.1"
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Com", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 lto = true

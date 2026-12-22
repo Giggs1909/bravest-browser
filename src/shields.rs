@@ -370,7 +370,9 @@ impl Shields {
             "disabled_hosts": self.cfg.disabled_hosts,
         });
         let config = serde_json::to_string(&config).unwrap_or_else(|_| "{}".into());
-        INIT_JS.replace("__CONFIG__", &config)
+        INIT_JS
+            .replace("__CONFIG__", &config)
+            .replace("__BRAVEST_VERSION__", env!("CARGO_PKG_VERSION"))
     }
 }
 
@@ -380,6 +382,9 @@ const INIT_JS: &str = r#"(() => {
   // title, and stops propagation. Keeping a second forwarder here only raced
   // it and overwrote the sequenced title with an unsequenced one.
   const S = __CONFIG__;
+  // Client hints still say Microsoft Edge and no arg can change them, so pages
+  // get a positive Bravest signal instead.
+  window.bravest = { version: '__BRAVEST_VERSION__' };
   const host = location.hostname.toLowerCase();
   const disabled = (S.disabled_hosts || []).some(h => host === h || host.endsWith('.' + h));
   // Mirrors Shields::is_enabled: a listed host is off regardless of default_on.

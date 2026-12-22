@@ -6,10 +6,13 @@ All notable changes to Bravest are recorded here. The format follows [Keep a Cha
 
 ### Added
 
-- **Command palette** - `Ctrl+Shift+P` (alias `Ctrl+Shift+A`) opens one list over open tabs, history, and 18 shell commands, scored by a subsequence match. Commands are weighted above tabs so typing `zoom` reaches `Zoom in` before a matching URL. Commands only enter the list once you type, so the empty palette still opens on tabs and history.
+- **Command palette** - `Ctrl+Shift+P` (alias `Ctrl+Shift+A`) opens one list over open tabs, history, and 19 shell commands, scored by a subsequence match. Commands are weighted above tabs so typing `zoom` reaches `Zoom in` before a matching URL. Commands only enter the list once you type, so the empty palette still opens on tabs and history.
 - **Shared core crate** - `crates/bravest-core` carries config, Shields, and the filter lists as `rlib` + `cdylib` + `staticlib`, with a C ABI (`bravest_version`, `bravest_default_config_json`, `bravest_theme_tokens_json`, `bravest_free_string`) so the Android and iOS shells can reuse the same config and blocking engine.
 - **Responsive chrome** - the toolbar now degrades in a fixed order instead of collapsing: menus cap at the viewport at 1000 px, tabs shrink to 170 px at 860 px, Home drops at 720 px, inactive tabs go icon-only and the star hides at 620 px, and the nav buttons tighten to 26 px at 460 px. The address bar never loses width and the window buttons never move.
 - **Responsive pages** - New Tab drops to a two-column tile grid under 480 px; Settings, History, Downloads, and Bookmarks trim their side padding under 520 px.
+- **HTTPS-Only mode** - a Settings toggle rewrites every plain-`http` navigation to `https` before the page loads. Loopback, RFC 1918 ranges, link-local, `.local` and `.onion` hosts are exempt because no certificate can exist for them; the exemption is host-based, so `user:pw@host:port` forms are handled too.
+- **Reader mode** - `F9`, the menu, or the command palette rebuilds the current page as one centred black article. Extraction scores candidate containers by text length minus twice the link text, drops navigation and boilerplate, and keeps the original `<body>` node alive so toggling back restores the page without a reload.
+- **Pinned tabs survive a restart** - pinning is written to `config.json` immediately and re-applied at startup; a pin whose tab is gone is dropped on the next save.
 
 ### Changed
 

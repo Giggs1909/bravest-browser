@@ -36,6 +36,8 @@ On Windows the Chromium engine arrives as WebView2, the same way Brave's engine 
 | History | ✅ | ✅ | ✅ | — | — |
 | Downloads | ✅ | ✅ | ✅ | ✅ | — |
 | Find in page | ✅ | ✅ | ✅ | — | — |
+| Reader mode | ✅ | ✅ | ✅ | — | — |
+| HTTPS-Only mode | ✅ | ✅ | ✅ | — | — |
 | Zoom (default and per-site) | ✅ | ✅ | ✅ | — | — |
 | DevTools | ✅ | ✅ | ✅ | — | — |
 | Themes (six presets) | ✅ | ✅ | ✅ | — | — |
@@ -104,9 +106,10 @@ Chords work from the chrome and from a page, because `PAGE_KEYS_JS` is installed
 | `Ctrl+,` | Settings | `Ctrl+Shift+S` | Screenshot |
 | `Ctrl+=` / `Ctrl+-` | Zoom in / out | `Ctrl+0` | Reset zoom |
 | `F11` | Full screen | `F12` | DevTools |
-| `Ctrl+Shift+P` | Command palette | `Ctrl+Shift+A` | Command palette (alias) |
+| `F9` | Reader mode | `Ctrl+Shift+P` | Command palette |
+| `Ctrl+Shift+A` | Command palette (alias) | | |
 
-The command palette is one list over open tabs, history, and 18 shell commands, scored by subsequence match. Commands are weighted above tabs, so `zoom` reaches *Zoom in* before a matching URL, and they only enter the list once you type — an empty palette still opens on tabs and history. Selecting a command runs the same IPC the menu does, so nothing is duplicated between the two surfaces.
+The command palette is one list over open tabs, history, and 19 shell commands, scored by subsequence match. Commands are weighted above tabs, so `zoom` reaches *Zoom in* before a matching URL, and they only enter the list once you type — an empty palette still opens on tabs and history. Selecting a command runs the same IPC the menu does, so nothing is duplicated between the two surfaces.
 
 ## Install
 

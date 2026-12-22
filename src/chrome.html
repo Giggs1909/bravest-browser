@@ -329,6 +329,7 @@ html.ac #ac{display:block}
   <div class="mi" data-cmd="zoom_out">Zoom out<span class="k">Ctrl+-</span></div>
   <div class="mi" data-cmd="zoom_reset">Reset zoom<span class="k">Ctrl+0</span></div>
   <div class="mi" data-cmd="find_open">Find on page<span class="k">Ctrl+F</span></div>
+  <div class="mi" data-cmd="reader">Reader mode<span class="k">F9</span></div>
   <div class="msep"></div>
   <div class="mi" data-cmd="print">Print<span class="k">Ctrl+P</span></div>
   <div class="mi" data-cmd="open_history">History<span class="k">Ctrl+H</span></div>
@@ -508,6 +509,7 @@ const TS_COMMANDS = [
   ['Zoom in', 'zoom_in', 'Ctrl+='],
   ['Zoom out', 'zoom_out', 'Ctrl+-'],
   ['Reset zoom', 'zoom_reset', 'Ctrl+0'],
+  ['Reader mode', 'reader', 'F9'],
   ['Developer tools', 'devtools', 'F12'],
   ['Full screen', 'fullscreen', 'F11'],
   ['Exit', 'quit', ''],
@@ -1015,6 +1017,7 @@ document.addEventListener('keydown', e => {
   else if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); send('print'); }
   else if (e.key === 'F5') { e.preventDefault(); send('reload'); }
   else if (e.key === 'F6') { e.preventDefault(); addrEl.focus(); }
+  else if (e.key === 'F9') { e.preventDefault(); send('reader'); }
   else if (e.key === 'F11') { e.preventDefault(); send('fullscreen'); }
   else if (e.key === 'F12') { e.preventDefault(); send('devtools'); }
   else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); send('back'); }

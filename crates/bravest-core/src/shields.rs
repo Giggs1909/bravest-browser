@@ -778,7 +778,9 @@ mod tests {
 
     #[test]
     fn cache_version_key_matches_cargo_lock() {
-        let lock = include_str!("../../../Cargo.lock");
+        // Git checks out Cargo.lock with CRLF on Windows runners, so normalise
+        // before matching; the needle is written with plain newlines.
+        let lock = include_str!("../../../Cargo.lock").replace("\r\n", "\n");
         let needle = format!("name = \"adblock\"\nversion = \"{ADBLOCK_CRATE_VERSION}\"");
         assert!(
             lock.contains(&needle),

@@ -121,6 +121,11 @@
   </div>
 
   <div class="card">
+    <label class="check"><input type="checkbox" id="httpsOnly"> HTTPS-Only mode</label>
+    <p class="hint">Upgrades every plain-http address to https before the page loads. Localhost, private network ranges and .onion stay on http because they cannot hold a certificate.</p>
+  </div>
+
+  <div class="card">
     <label class="check"><input type="checkbox" id="closeLast"> Close last tab exits Bravest</label>
     <p class="hint">On, closing the final tab closes the window. Off, a fresh New Tab opens instead.</p>
   </div>
@@ -294,6 +299,12 @@
   closeLast.checked = !!SEED.closeLastTabExits;
   closeLast.addEventListener('change', () => {
     send({ cmd: 'set_close_last_tab_exits', on: closeLast.checked });
+  });
+
+  const httpsOnly = document.getElementById('httpsOnly');
+  httpsOnly.checked = !!SEED.httpsOnly;
+  httpsOnly.addEventListener('change', () => {
+    send({ cmd: 'set_https_only', on: httpsOnly.checked });
   });
 
   const ntp = document.getElementById('ntp');

@@ -107,6 +107,11 @@ pub struct Config {
     /// Empty means the built-in engines in `search_engine` are used.
     #[serde(default)]
     pub search_url: Option<String>,
+    /// HTTPS-Only mode: plain-http navigations are rewritten to https before
+    /// the page loads. Loopback, private ranges and .onion are exempt because
+    /// no certificate can exist for them.
+    #[serde(default)]
+    pub https_only: bool,
     /// Download history, newest last. Written by the wry download handlers.
     #[serde(default)]
     pub downloads: Vec<DownloadEntry>,
@@ -148,6 +153,7 @@ impl Default for Config {
             close_last_tab_exits: false,
             default_zoom: 1.0,
             search_url: None,
+            https_only: false,
             downloads: Vec::new(),
             theme: default_theme(),
             accent: default_accent(),
@@ -481,6 +487,18 @@ mod tests {
         assert_eq!(back.custom_bg, "#101010");
         assert_eq!(back.custom_panel, "#202020");
         assert_eq!(back.custom_fg, "#e0e0e0");
+    }
+
+    #[test]
+    fn https_only_defaults_off_and_survives_a_roundtrip() {
+        let cfg: Config = serde_json::from_str("{\"welcomed\":true}").unwrap();
+        assert!(!cfg.https_only, "old configs must load with HTTPS-Only off");
+
+        let mut src = Config::default();
+        src.https_only = true;
+        let text = serde_json::to_string(&src).unwrap();
+        let back: Config = serde_json::from_str(&text).unwrap();
+        assert!(back.https_only);
     }
 
     #[test]

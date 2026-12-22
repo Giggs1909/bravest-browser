@@ -7,7 +7,7 @@
 
 // Settings, theme tokens and Shields live in the shared crate so the desktop,
 // Android and iOS shells run one implementation, not three.
-use bravest_core::{config, shields};
+use bravest_core::{config, net, shields};
 // Win32 GDI PrintWindow capture; the crate has no cross-platform capture path.
 #[cfg(windows)]
 mod shot;
@@ -393,6 +393,7 @@ fn settings_url(cfg: &config::Config) -> String {
         "closeLastTabExits": cfg.close_last_tab_exits,
         "defaultZoom": cfg.default_zoom,
         "searchUrl": cfg.search_url.clone().unwrap_or_default(),
+        "httpsOnly": cfg.https_only,
         "theme": config::normalize_theme(&cfg.theme),
         "accent": config::normalize_hex(&cfg.accent).unwrap_or_else(|| "#ffffff".into()),
         "customBg": config::normalize_hex(&cfg.custom_bg).unwrap_or_else(|| "#000000".into()),
@@ -643,6 +644,14 @@ impl App {
                 if let Some(tab) = app.tabs.get(want.min(app.tabs.len() - 1)) {
                     let id = tab.id;
                     app.select_tab(id);
+                }
+                // Pinned tabs come back pinned. `remember` rewrites the list
+                // from the live flags, so an entry whose tab is gone drops here.
+                let pinned = app.cfg.pinned.clone();
+                for url in &pinned {
+                    if let Some(t) = app.tabs.iter_mut().find(|t| &t.url == url) {
+                        t.pinned = true;
+                    }
                 }
             }
         } else {
@@ -961,7 +970,13 @@ impl App {
     }
 
     fn navigate(&mut self, raw: &str) {
-        let url = resolve(raw, &self.cfg.search_engine, self.cfg.search_url.as_deref());
+        let mut url = resolve(raw, &self.cfg.search_engine, self.cfg.search_url.as_deref());
+        if self.cfg.https_only {
+            if let Some(up) = net::https_upgrade(&url) {
+                println!("Bravest: HTTPS-Only {url} -> {up}");
+                url = up;
+            }
+        }
         let id = self.active;
         self.set_tab_url(id, url.clone());
         if let Some(tab) = self.tabs.iter().find(|t| t.id == id) {
@@ -1247,6 +1262,10 @@ impl App {
                 }
                 config::save(&self.cfg);
             }
+            "set_https_only" => {
+                self.cfg.https_only = v["on"].as_bool().unwrap_or(false);
+                config::save(&self.cfg);
+            }
             "history_remove" => {
                 let url = v["url"].as_str().unwrap_or("");
                 let i = v["i"].as_u64().map(|n| n as usize).unwrap_or(usize::MAX);
@@ -1364,6 +1383,7 @@ impl App {
                     t.pinned = !t.pinned;
                 }
                 self.sync();
+                self.remember();
             }
             "duplicate_tab" => {
                 let id = v["id"].as_u64().unwrap_or(self.active);
@@ -1545,6 +1565,11 @@ impl App {
                 let dir = if q.is_empty() { "clear" } else { dir };
                 if let Some(t) = self.active_tab() {
                     let _ = t.view.evaluate_script(&find_js(&q, dir));
+                }
+            }
+            "reader" => {
+                if let Some(t) = self.active_tab() {
+                    let _ = t.view.evaluate_script(READER_JS);
                 }
             }
             "log" => {}
@@ -1730,6 +1755,7 @@ impl App {
                     "forward",
                     "home",
                     "focus_find",
+                    "reader",
                     "bookmark",
                     "toggle_bookmarks_bar",
                     "print",
@@ -1755,6 +1781,7 @@ impl App {
                     "set_close_last_tab_exits",
                     "set_default_zoom",
                     "set_search_url",
+                    "set_https_only",
                     "set_theme",
                     "set_accent",
                     "set_custom_colors",
@@ -2070,6 +2097,7 @@ impl App {
     fn remember(&mut self) {
         let mut urls = Vec::new();
         let mut active = 0usize;
+        let mut pinned = Vec::new();
         for tab in &self.tabs {
             if !tab.url.starts_with("http") {
                 continue;
@@ -2077,13 +2105,20 @@ impl App {
             if tab.id == self.active {
                 active = urls.len();
             }
+            if tab.pinned {
+                pinned.push(tab.url.clone());
+            }
             urls.push(tab.url.clone());
         }
-        if self.cfg.session == urls && self.cfg.session_active as usize == active {
+        if self.cfg.session == urls
+            && self.cfg.session_active as usize == active
+            && self.cfg.pinned == pinned
+        {
             return;
         }
         self.cfg.session = urls;
         self.cfg.session_active = active as u32;
+        self.cfg.pinned = pinned;
         config::save(&self.cfg);
     }
 }
@@ -2420,6 +2455,7 @@ const PAGE_KEYS_JS: &str = r#"(() => {
     if (e.key === 'F11') m = { cmd: 'fullscreen' };
     else if (e.key === 'F12') m = { cmd: 'devtools' };
     else if (e.key === 'F6') m = { cmd: 'focus_omnibox' };
+    else if (e.key === 'F9') m = { cmd: 'reader' };
     else if (e.key === 'F5') m = { cmd: 'reload' };
     else if (alt && !ctrl && e.key === 'ArrowLeft') m = { cmd: 'back' };
     else if (alt && !ctrl && e.key === 'ArrowRight') m = { cmd: 'forward' };
@@ -2451,6 +2487,76 @@ const PAGE_KEYS_JS: &str = r#"(() => {
     post(m);
   }, true);
 })();"#;
+
+/// Reader mode: rebuilds the page as one centred article and puts the original
+/// body back when toggled again. Extraction is text-density based, so it works
+/// on ordinary article pages and bails out silently on app shells.
+const READER_JS: &str = r#"
+(() => {
+  const KEY = '__bravestReader';
+  const off = () => {
+    const saved = window[KEY];
+    if (!saved) return;
+    document.body.replaceWith(saved.body);
+    document.documentElement.classList.remove('brv-reader');
+    delete window[KEY];
+  };
+  if (window[KEY]) return off();
+  if (!document.body) return;
+  const src = document.body.cloneNode(true);
+  src.querySelectorAll('script,style,noscript,svg,iframe,form,nav,aside,footer,header,[aria-hidden=true]').forEach(n => n.remove());
+  let best = null, bestScore = 0;
+  src.querySelectorAll('article,main,[role=main],div,section').forEach(el => {
+    const text = (el.textContent || '').trim();
+    if (text.length < 300) return;
+    const link = Array.from(el.querySelectorAll('a')).reduce((n, a) => n + (a.textContent || '').length, 0);
+    const score = text.length - link * 2;
+    if (score > bestScore) { bestScore = score; best = el; }
+  });
+  if (!best) return;
+  const title = ((src.querySelector('h1') || {}).textContent || document.title || '').trim();
+  const blocks = Array.from(best.querySelectorAll('h1,h2,h3,p,li,blockquote,pre'))
+    .map(n => ({ t: n.tagName.toLowerCase(), s: (n.textContent || '').replace(/\s+/g, ' ').trim() }))
+    .filter(b => b.s.length > 0);
+  if (blocks.length < 3) return;
+  window[KEY] = { body: document.body };
+  document.documentElement.classList.add('brv-reader');
+  const style = document.createElement('style');
+  style.textContent = `
+    html.brv-reader,html.brv-reader body{background:#000 !important;color:#e8e8e8 !important}
+    html.brv-reader body{margin:0 !important;padding:0 !important;font:19px/1.7 Georgia,'Iowan Old Style',serif !important}
+    .brv-r{max-width:44rem;margin:0 auto;padding:56px 24px 96px}
+    .brv-r h1{font-size:2.1em;line-height:1.2;margin:0 0 .6em;color:#fff}
+    .brv-r h2{font-size:1.45em;margin:1.8em 0 .5em;color:#fff}
+    .brv-r h3{font-size:1.2em;margin:1.6em 0 .4em;color:#fff}
+    .brv-r p{margin:0 0 1.15em}
+    .brv-r li{margin:0 0 .5em}
+    .brv-r blockquote{margin:1.4em 0;padding:.2em 0 .2em 1.1em;border-left:3px solid #444;color:#bdbdbd}
+    .brv-r pre{overflow:auto;padding:1em;background:#111;border-radius:8px;font:14px/1.5 ui-monospace,Consolas,monospace}
+    .brv-x{position:fixed;top:14px;right:14px;z-index:2147483647;padding:9px 15px;border:1px solid #333;border-radius:999px;background:#141414;color:#eee;font:600 13px system-ui,sans-serif;cursor:pointer}
+  `;
+  const wrap = document.createElement('article');
+  wrap.className = 'brv-r';
+  const h = document.createElement('h1');
+  h.textContent = title;
+  wrap.appendChild(h);
+  for (const b of blocks) {
+    if (b.t === 'h1' && b.s === title) continue;
+    const el = document.createElement(b.t);
+    el.textContent = b.s;
+    wrap.appendChild(el);
+  }
+  const btn = document.createElement('button');
+  btn.className = 'brv-x';
+  btn.textContent = 'Exit reader';
+  btn.addEventListener('click', off);
+  const nb = document.createElement('body');
+  nb.appendChild(style);
+  nb.appendChild(wrap);
+  nb.appendChild(btn);
+  document.body.replaceWith(nb);
+})();
+"#;
 
 /// In-page find. `q` and `dir` are interpolated as JSON literals; everything
 /// else is static. The match set lives in `window.__bravestFind` so stepping

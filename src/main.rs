@@ -97,6 +97,42 @@ Chrome/{}.0.0.0 Safari/537.36 Bravest/{}",
     )
 }
 
+// WebKitGTK and WKWebView ship a UA with no brand token, so the brand is
+// appended the same way Brave appends its own over Chromium's.
+#[cfg(not(windows))]
+fn user_agent() -> String {
+    let platform = if cfg!(target_os = "macos") {
+        "Macintosh; Intel Mac OS X 10_15_7"
+    } else {
+        "X11; Linux x86_64"
+    };
+    format!(
+        "Mozilla/5.0 ({platform}) AppleWebKit/537.36 (KHTML, like Gecko) \
+Chrome/159.0.0.0 Safari/537.36 Bravest/{}",
+        env!("CARGO_PKG_VERSION"),
+    )
+}
+
+// Only WebView2 takes a raw command-line switch; the WebKit builds take the UA
+// through the builder. A trait keeps both call sites a single token.
+trait Branded<'a> {
+    fn branded(self) -> WebViewBuilder<'a>;
+}
+
+#[cfg(windows)]
+impl<'a> Branded<'a> for WebViewBuilder<'a> {
+    fn branded(self) -> WebViewBuilder<'a> {
+        self.with_additional_browser_args(browser_args())
+    }
+}
+
+#[cfg(not(windows))]
+impl<'a> Branded<'a> for WebViewBuilder<'a> {
+    fn branded(self) -> WebViewBuilder<'a> {
+        self.with_user_agent(user_agent())
+    }
+}
+
 // Evergreen WebView2 records its version in the EdgeUpdate client key: the
 // WOW6432Node copy is the one 64-bit installs carry, the plain key the 32-bit
 // ones. 159 is this machine's runtime major, used only when both reads miss.
@@ -504,7 +540,7 @@ impl App {
             // The menu panel hangs below the strip while it is open; the
             // webview has to be see-through there or it paints white over the page.
             .with_transparent(true)
-            .with_additional_browser_args(browser_args())
+            .branded()
             .with_url(page_url(
                 "chrome.html",
                 &themed(&CHROME_HTML.replace("__LION__", LION.trim()), &cfg),
@@ -667,7 +703,7 @@ impl App {
         let guard = Arc::clone(&self.shields);
         let builder = WebViewBuilder::new()
             .with_bounds(bounds)
-            .with_additional_browser_args(browser_args())
+            .branded()
             // wry disables DevTools unless asked; the menu row and F12 would
             // otherwise be dead air.
             .with_devtools(true)

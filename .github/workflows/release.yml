@@ -165,6 +165,7 @@ jobs:
 
       - name: Build installer
         run: |
+          New-Item -ItemType Directory -Force -Path "installer/payload" | Out-Null
           Copy-Item "target/$env:TARGET/release/bravest.exe" "installer/payload/bravest.exe" -Force
           cargo build --release --features installer --bin bravest-setup --target $env:TARGET
           $setup = "target/$env:TARGET/release/bravest-setup.exe"
@@ -516,10 +517,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
-        run: sdkmanager "build-tools;36.0.0" "platforms;android-36"
+        run: |
+          SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM=sdkmanager
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" "build-tools;36.0.0" "platforms;android-36"
 
       - uses: gradle/actions/setup-gradle@v4
         with:

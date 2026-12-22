@@ -39,7 +39,9 @@ fn main() {
         return;
     }
 
-    let Ok(out_dir) = env::var("OUT_DIR") else { return };
+    let Ok(out_dir) = env::var("OUT_DIR") else {
+        return;
+    };
     let obj = PathBuf::from(out_dir).join("icon.o");
     let windres = env::var("WINDRES").unwrap_or_else(|_| "windres".to_string());
     let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
@@ -60,6 +62,8 @@ fn main() {
     if built {
         println!("cargo:rustc-link-arg-bins={}", obj.display());
     } else {
-        println!("cargo:warning=windres cannot produce a {arch} resource; building without icon resources");
+        println!(
+            "cargo:warning=windres cannot produce a {arch} resource; building without icon resources"
+        );
     }
 }

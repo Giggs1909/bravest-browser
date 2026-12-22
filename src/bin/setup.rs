@@ -199,7 +199,13 @@ fn create_shortcut(lnk: &Path, target: &Path, workdir: &Path) -> Result<(), Stri
         wd = workdir.display(),
     );
     Command::new("powershell")
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script])
+        .args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            &script,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("powershell refused to run: {e}"))?;
@@ -224,7 +230,8 @@ fn write_payload(dest: &Path, proxy: &EventLoopProxy<Msg>) -> Result<(), String>
         let _ = proxy.send_event(Msg::Step(pct, "Copying application files…".to_string()));
         std::thread::sleep(Duration::from_millis(6));
     }
-    file.flush().map_err(|e| format!("cannot write app files: {e}"))?;
+    file.flush()
+        .map_err(|e| format!("cannot write app files: {e}"))?;
     Ok(())
 }
 
@@ -313,17 +320,16 @@ fn launch_app(dir: &Path) {
 /// single-threaded COM apartment and returns the chosen base folder.
 #[cfg(windows)]
 fn pick_folder(owner: isize, start: &Path) -> Option<PathBuf> {
-    use windows::core::{w, HSTRING, IUnknown, PWSTR};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{
-        CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IBindCtx, CLSCTX_ALL,
-        COINIT_APARTMENTTHREADED,
+        CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+        CoUninitialize, IBindCtx,
     };
     use windows::Win32::UI::Shell::{
-        FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName,
-        FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS,
-        SIGDN_FILESYSPATH,
+        FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog,
+        IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
     };
+    use windows::core::{HSTRING, IUnknown, PWSTR, w};
 
     unsafe {
         let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -433,12 +439,10 @@ fn main() {
 
     let lion = base64::engine::general_purpose::STANDARD.encode(LION_PNG);
     let default_dir = install_dir();
-    let html = SETUP_HTML
-        .replace("__LION__", &lion)
-        .replace(
-            "__INSTALL_DIR__",
-            &html_escape(&default_dir.to_string_lossy()),
-        );
+    let html = SETUP_HTML.replace("__LION__", &lion).replace(
+        "__INSTALL_DIR__",
+        &html_escape(&default_dir.to_string_lossy()),
+    );
     let url = page_url(&html);
 
     let event_loop = EventLoopBuilder::<Msg>::with_user_event().build();
@@ -498,10 +502,8 @@ fn main() {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(Msg::Step(pct, label)) => {
-                let _ = webview.evaluate_script(&format!(
-                    "window.setStep({pct}, {});",
-                    js_str(&label)
-                ));
+                let _ =
+                    webview.evaluate_script(&format!("window.setStep({pct}, {});", js_str(&label)));
             }
             Event::UserEvent(Msg::Done(result)) => match result {
                 Ok(()) => {
@@ -511,8 +513,7 @@ fn main() {
                 Err(err) => {
                     eprintln!("Bravest setup: {err}");
                     phase = Phase::Failed;
-                    let _ = webview
-                        .evaluate_script(&format!("window.fail({});", js_str(&err)));
+                    let _ = webview.evaluate_script(&format!("window.fail({});", js_str(&err)));
                 }
             },
             Event::UserEvent(Msg::Picked(picked)) => {
@@ -568,10 +569,8 @@ fn main() {
                     }
                     "done" => {
                         if phase == Phase::Finished {
-                            let launch = cmd
-                                .get("launch")
-                                .and_then(|b| b.as_bool())
-                                .unwrap_or(false);
+                            let launch =
+                                cmd.get("launch").and_then(|b| b.as_bool()).unwrap_or(false);
                             if launch {
                                 launch_app(&dir);
                             }

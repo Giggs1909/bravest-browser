@@ -5,8 +5,9 @@
 // behind the browser. Debug keeps the console so logs stay visible.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod config;
-mod shields;
+// Settings, theme tokens and Shields live in the shared crate so the desktop,
+// Android and iOS shells run one implementation, not three.
+use bravest_core::{config, shields};
 // Win32 GDI PrintWindow capture; the crate has no cross-platform capture path.
 #[cfg(windows)]
 mod shot;
@@ -16,45 +17,45 @@ use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
 
 #[cfg(windows)]
-use base64::engine::general_purpose::STANDARD as BASE64;
-#[cfg(windows)]
 use base64::Engine as _;
-use serde_json::{json, Value};
+#[cfg(windows)]
+use base64::engine::general_purpose::STANDARD as BASE64;
+use serde_json::{Value, json};
 use tao::dpi::PhysicalSize as WinPhysical;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
 use tao::window::{Fullscreen, Icon, Window, WindowBuilder};
 use url::Url;
-use wry::dpi::{PhysicalPosition, PhysicalSize};
-use wry::{NewWindowResponse, Rect, WebView, WebViewBuilder};
-#[cfg(windows)]
-use wry::WebViewExtWindows;
-#[cfg(windows)]
-use wry::WebViewBuilderExtWindows;
 #[cfg(windows)]
 use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_BROWSING_DATA_KINDS_CACHE_STORAGE, COREWEBVIEW2_BROWSING_DATA_KINDS_COOKIES,
+    COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE, COREWEBVIEW2_PRINT_DIALOG_KIND_SYSTEM,
     COREWEBVIEW2_WEB_RESOURCE_CONTEXT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
     COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH,
     COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE,
     COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
     COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST, COREWEBVIEW2_PRINT_DIALOG_KIND_SYSTEM,
-    COREWEBVIEW2_BROWSING_DATA_KINDS_CACHE_STORAGE, COREWEBVIEW2_BROWSING_DATA_KINDS_COOKIES,
-    COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE, ICoreWebView2Environment, ICoreWebView2Profile2,
-    ICoreWebView2_16,
+    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST, ICoreWebView2_16, ICoreWebView2Environment,
+    ICoreWebView2Profile2,
 };
 #[cfg(windows)]
 use webview2_com::{
-    take_pwstr, AddScriptToExecuteOnDocumentCreatedCompletedHandler,
-    ClearBrowsingDataCompletedHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, WebResourceRequestedEventHandler,
+    AddScriptToExecuteOnDocumentCreatedCompletedHandler, ClearBrowsingDataCompletedHandler,
+    NavigationCompletedEventHandler, NavigationStartingEventHandler,
+    WebResourceRequestedEventHandler, take_pwstr,
 };
-#[cfg(windows)]
-use windows::core::{Interface, HSTRING, PWSTR};
 #[cfg(windows)]
 use windows::Win32::System::Com::IStream;
 #[cfg(windows)]
 use windows::Win32::UI::Shell::SHCreateMemStream;
+#[cfg(windows)]
+use windows::core::{HSTRING, Interface, PWSTR};
+#[cfg(windows)]
+use wry::WebViewBuilderExtWindows;
+#[cfg(windows)]
+use wry::WebViewExtWindows;
+use wry::dpi::{PhysicalPosition, PhysicalSize};
+use wry::{NewWindowResponse, Rect, WebView, WebViewBuilder};
 
 use shields::Shields;
 
@@ -69,8 +70,14 @@ const CHROME_HTML: &str = include_str!("chrome.html");
 // WebView2 opens a renderer per tab by default; a shell does not need that.
 // wry REPLACES the option string when this is set, so the default feature
 // list it installs has to be repeated here or the built-in pages break.
-const BROWSER_FLAGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
---process-per-site --renderer-process-limit=4";
+const BROWSER_FLAGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,\
+msEdgeCollections,msEdgeSidebarV2,msEdgeShoppingAssistant,msEdgeWebCapture,msEdgeWorkspaces,\
+msEdgeCopilot,msEdgeAutofill,msEdgeTranslate,msEdgeReadAloud,msEdgeDrop,msEdgeWallet,\
+msEdgeImmersiveReader \
+--process-per-site --renderer-process-limit=4 \
+--disable-background-networking --disable-component-update --disable-domain-reliability \
+--disable-sync --disable-breakpad --no-first-run --no-default-browser-check \
+--disk-cache-size=134217728";
 
 // why: WebView2's stock UA advertises `Edg/`, so the brand is replaced the same
 // way Brave replaces Chromium's, keeping the Chromium token for site compatibility.
@@ -139,7 +146,7 @@ impl<'a> Branded<'a> for WebViewBuilder<'a> {
 #[cfg(windows)]
 fn webview2_major() -> u32 {
     use windows::Win32::Foundation::ERROR_SUCCESS;
-    use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+    use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
 
     const KEYS: [&str; 2] = [
         r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
@@ -256,9 +263,7 @@ fn ntp_sites(cfg: &config::Config) -> Vec<Value> {
             if sites.len() == 12 {
                 break;
             }
-            if (u.starts_with("http://") || u.starts_with("https://"))
-                && seen.insert(u.clone())
-            {
+            if (u.starts_with("http://") || u.starts_with("https://")) && seen.insert(u.clone()) {
                 sites.push(json!({ "label": bookmark_label(u), "url": u }));
             }
         }
@@ -438,9 +443,15 @@ fn internal_page(url: &str) -> bool {
         return false;
     };
     let dir = config::data_dir();
-    ["start.html", "history.html", "bookmarks.html", "settings.html", "downloads.html"]
-        .iter()
-        .any(|n| path == dir.join(n))
+    [
+        "start.html",
+        "history.html",
+        "bookmarks.html",
+        "settings.html",
+        "downloads.html",
+    ]
+    .iter()
+    .any(|n| path == dir.join(n))
 }
 
 fn page_url(name: &str, html: &str) -> String {
@@ -457,8 +468,7 @@ fn page_url(name: &str, html: &str) -> String {
 /// variables. `theme_tokens` always returns an object, so the fallback only
 /// fires if serde_json itself fails (never in practice).
 fn themed(html: &str, cfg: &config::Config) -> String {
-    let tokens =
-        serde_json::to_string(&config::theme_tokens(cfg)).unwrap_or_else(|_| "{}".into());
+    let tokens = serde_json::to_string(&config::theme_tokens(cfg)).unwrap_or_else(|_| "{}".into());
     html.replace("__THEME_TOKENS__", &tokens)
 }
 
@@ -468,14 +478,36 @@ enum Source {
 
 enum AppEvent {
     ChromeIpc(String),
-    PageIpc { tab: u64, msg: String },
-    Title { tab: u64, title: String },
-    Navigated { tab: u64, url: String },
-    NewWindow { url: String },
-    NetBlocked { tab: u64 },
-    PageLoaded { tab: u64 },
-    DownloadStarted { url: String, path: String },
-    DownloadDone { url: String, path: Option<String>, ok: bool },
+    PageIpc {
+        tab: u64,
+        msg: String,
+    },
+    Title {
+        tab: u64,
+        title: String,
+    },
+    Navigated {
+        tab: u64,
+        url: String,
+    },
+    NewWindow {
+        url: String,
+    },
+    NetBlocked {
+        tab: u64,
+    },
+    PageLoaded {
+        tab: u64,
+    },
+    DownloadStarted {
+        url: String,
+        path: String,
+    },
+    DownloadDone {
+        url: String,
+        path: Option<String>,
+        ok: bool,
+    },
 }
 
 struct Tab {
@@ -516,6 +548,10 @@ struct App {
     /// F11: the chrome strip is hidden and the active page owns the window.
     fullscreen: bool,
     exit: bool,
+    /// Last JSON pushed to the chrome strip. Title and navigation events fire
+    /// many times per page load with identical state; re-evaluating the same
+    /// string across the WebView2 boundary is pure waste.
+    last_push: std::cell::RefCell<String>,
 }
 
 impl App {
@@ -585,6 +621,7 @@ impl App {
             menu_open: false,
             fullscreen: false,
             exit: false,
+            last_push: Default::default(),
         };
         // First run shows Brave's welcome page once, exactly like the real
         // browser; the flag is persisted so a restart lands on the new tab.
@@ -733,8 +770,7 @@ impl App {
             .with_navigation_handler(move |url: String| {
                 let blocked = guard.lock().unwrap().blocked_by(&url);
                 if blocked.is_none() {
-                    *nav_host.lock().unwrap() =
-                        Shields::host_of(&url).unwrap_or_default();
+                    *nav_host.lock().unwrap() = Shields::host_of(&url).unwrap_or_default();
                     let _ = p_nav.send_event(AppEvent::Navigated { tab: id, url });
                 }
                 blocked.is_none()
@@ -870,7 +906,11 @@ impl App {
         if self.tabs.len() < 2 {
             return;
         }
-        let pos = self.tabs.iter().position(|t| t.id == self.active).unwrap_or(0) as i64;
+        let pos = self
+            .tabs
+            .iter()
+            .position(|t| t.id == self.active)
+            .unwrap_or(0) as i64;
         let next = (pos + delta).rem_euclid(self.tabs.len() as i64) as usize;
         let id = self.tabs[next].id;
         self.select_tab(id);
@@ -913,8 +953,7 @@ impl App {
 
     fn set_tab_url(&mut self, id: u64, url: String) {
         if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
-            *tab.doc_host.lock().unwrap() =
-                Shields::host_of(&url).unwrap_or_default();
+            *tab.doc_host.lock().unwrap() = Shields::host_of(&url).unwrap_or_default();
             tab.cosm_classes.clear();
             tab.cosm_ids.clear();
             tab.url = url;
@@ -939,8 +978,7 @@ impl App {
             let _ = self.chrome.set_visible(false);
         } else {
             let _ = self.chrome.set_visible(true);
-            let chrome =
-                Self::chrome_rect(&self.window, self.menu_open, self.chrome_height());
+            let chrome = Self::chrome_rect(&self.window, self.menu_open, self.chrome_height());
             let _ = self.chrome.set_bounds(chrome);
         }
         let content = if self.fullscreen {
@@ -1053,8 +1091,7 @@ impl App {
                 let url = v["url"].as_str().unwrap_or("");
                 let path = v["path"].as_str().unwrap_or("");
                 self.cfg.downloads.retain(|d| {
-                    !((!url.is_empty() && d.url == url)
-                        || (!path.is_empty() && d.path == path))
+                    !((!url.is_empty() && d.url == url) || (!path.is_empty() && d.path == path))
                 });
                 config::save(&self.cfg);
                 self.push_downloads();
@@ -1289,9 +1326,9 @@ impl App {
                 let id = v["id"].as_u64().unwrap_or(self.active);
                 let x = v["x"].as_i64().unwrap_or(80);
                 let y = v["y"].as_i64().unwrap_or(40);
-                let _ = self.chrome.evaluate_script(&format!(
-                    "window.__tmenu && window.__tmenu({id},{x},{y})"
-                ));
+                let _ = self
+                    .chrome
+                    .evaluate_script(&format!("window.__tmenu && window.__tmenu({id},{x},{y})"));
             }
             // The welcome page is a page webview, so its Start button rides
             // the title channel like the chrome commands do.
@@ -1312,7 +1349,11 @@ impl App {
                     self.open_tab(Source::Url(start_url(&self.cfg)));
                 } else {
                     let eng = self.cfg.search_engine.clone();
-                    self.open_tab(Source::Url(resolve(raw, &eng, self.cfg.search_url.as_deref())));
+                    self.open_tab(Source::Url(resolve(
+                        raw,
+                        &eng,
+                        self.cfg.search_url.as_deref(),
+                    )));
                 }
             }
             "close_tab" => self.close_tab(v["id"].as_u64().unwrap_or(self.active)),
@@ -1536,9 +1577,7 @@ impl App {
     fn push_shield_css(&self, tab: u64, css: &str) {
         if let Some(t) = self.tabs.iter().find(|t| t.id == tab) {
             let lit = serde_json::to_string(css).unwrap_or_else(|_| "\"\"".into());
-            let js = format!(
-                "window.__bravestApplyShields && window.__bravestApplyShields({lit})"
-            );
+            let js = format!("window.__bravestApplyShields && window.__bravestApplyShields({lit})");
             if let Err(err) = t.view.evaluate_script(&js) {
                 eprintln!("Bravest: shield css push failed for tab {tab}: {err}");
             }
@@ -1554,9 +1593,7 @@ impl App {
                 shields.cosmetic_css(&t.url, &t.cosm_classes, &t.cosm_ids)
             };
             self.push_shield_css(tab, &css);
-            let js = format!(
-                "window.__bravestSetShields && window.__bravestSetShields({on})"
-            );
+            let js = format!("window.__bravestSetShields && window.__bravestSetShields({on})");
             if let Err(err) = t.view.evaluate_script(&js) {
                 eprintln!("Bravest: shield state push failed for tab {tab}: {err}");
             }
@@ -1600,7 +1637,11 @@ impl App {
         // webviews, so their commands arrive here, not on the chrome channel.
         match v["cmd"].as_str().unwrap_or("") {
             "navigate" => {
-                let url = resolve(v["url"].as_str().unwrap_or(""), &self.cfg.search_engine, self.cfg.search_url.as_deref());
+                let url = resolve(
+                    v["url"].as_str().unwrap_or(""),
+                    &self.cfg.search_engine,
+                    self.cfg.search_url.as_deref(),
+                );
                 if !url.is_empty() && self.tabs.iter().any(|t| t.id == tab) {
                     self.set_tab_url(tab, url.clone());
                     if let Some(t) = self.tabs.iter().find(|t| t.id == tab) {
@@ -1637,15 +1678,101 @@ impl App {
             // and on mutation. Tokens only select from rules already in the
             // engine's filter list; the page URL is taken from the tab, never
             // from the message.
-            "shield_cosm" => {                let classes = clean_tokens(v.get("c"), MAX_COSM_CLASSES);                let ids = clean_tokens(v.get("i"), MAX_COSM_IDS);                let mut url = String::new();                if let Some(t) = self.tabs.iter_mut().find(|t| t.id == tab) {                    if t.url.starts_with("http://") || t.url.starts_with("https://") {
-                        t.cosm_classes = classes;                        t.cosm_ids = ids;                        url = t.url.clone();                    }                }                if !url.is_empty() {                    let css = {                        let shields = self.shields.lock().unwrap();                        match self.tabs.iter().find(|t| t.id == tab) {                            Some(t) => {                                shields.cosmetic_css(&url, &t.cosm_classes, &t.cosm_ids)                            }                            None => String::new(),                        }                    };                    self.push_shield_css(tab, &css);                }            }            // The in-page find script's tally. Untrusted: clamped, and only
+            "shield_cosm" => {
+                let classes = clean_tokens(v.get("c"), MAX_COSM_CLASSES);
+                let ids = clean_tokens(v.get("i"), MAX_COSM_IDS);
+                let mut url = String::new();
+                if let Some(t) = self.tabs.iter_mut().find(|t| t.id == tab) {
+                    if t.url.starts_with("http://") || t.url.starts_with("https://") {
+                        t.cosm_classes = classes;
+                        t.cosm_ids = ids;
+                        url = t.url.clone();
+                    }
+                }
+                if !url.is_empty() {
+                    let css = {
+                        let shields = self.shields.lock().unwrap();
+                        match self.tabs.iter().find(|t| t.id == tab) {
+                            Some(t) => shields.cosmetic_css(&url, &t.cosm_classes, &t.cosm_ids),
+                            None => String::new(),
+                        }
+                    };
+                    self.push_shield_css(tab, &css);
+                }
+            } // The in-page find script's tally. Untrusted: clamped, and only
             // accepted from the active tab so a background page cannot drive
             // the visible find bar.
-            "find_result" => {                if tab == self.active {                    let count = v["count"].as_u64().unwrap_or(0).min(100_000);                    let index = v["index"].as_u64().unwrap_or(0).min(count);                    let _ = self.chrome.evaluate_script(&format!(                        "window.findResult && window.findResult({count},{index});"                    ));                }            }            // A page webview is untrusted: it may fire navigation chords and
+            "find_result" => {
+                if tab == self.active {
+                    let count = v["count"].as_u64().unwrap_or(0).min(100_000);
+                    let index = v["index"].as_u64().unwrap_or(0).min(count);
+                    let _ = self.chrome.evaluate_script(&format!(
+                        "window.findResult && window.findResult({count},{index});"
+                    ));
+                }
+            } // A page webview is untrusted: it may fire navigation chords and
             // the handshakes above, settings edits only from the shell's own
             // pages. Nothing else reaches on_chrome, so a page can never
             // drive close, quit or resize.
-            cmd => {                const CHORDS: &[&str] = &[                    "reopen_tab", "tab_search", "screenshot", "new_tab", "close_tab",                    "prev_tab", "next_tab", "focus_omnibox", "reload", "devtools", "back",                    "forward", "home", "focus_find", "bookmark", "toggle_bookmarks_bar",                    "print", "open_history", "open_bookmarks", "open_settings", "open_downloads", "zoom_in",                    "zoom_out", "zoom_reset", "fullscreen",                ];                const CONFIG: &[&str] = &[                    "set_search_engine", "set_homepage", "set_show_bookmarks",                    "set_restore_session", "set_ntp_sites", "reset_zoom", "clear_history",                    "history_remove", "bookmark_remove", "set_close_last_tab_exits", "set_default_zoom", "set_search_url", "set_theme", "set_accent", "set_custom_colors", "download_remove", "download_clear", "download_open", "clear_site_data",                ];                let allowed = CHORDS.contains(&cmd)                    || (CONFIG.contains(&cmd)                        && self                            .tabs                            .iter()                            .find(|t| t.id == tab)                            .map(|t| internal_page(&t.url))                            .unwrap_or(false));                if allowed {                    self.on_chrome(msg);
+            cmd => {
+                const CHORDS: &[&str] = &[
+                    "reopen_tab",
+                    "tab_search",
+                    "screenshot",
+                    "new_tab",
+                    "close_tab",
+                    "prev_tab",
+                    "next_tab",
+                    "focus_omnibox",
+                    "reload",
+                    "devtools",
+                    "back",
+                    "forward",
+                    "home",
+                    "focus_find",
+                    "bookmark",
+                    "toggle_bookmarks_bar",
+                    "print",
+                    "open_history",
+                    "open_bookmarks",
+                    "open_settings",
+                    "open_downloads",
+                    "zoom_in",
+                    "zoom_out",
+                    "zoom_reset",
+                    "fullscreen",
+                ];
+                const CONFIG: &[&str] = &[
+                    "set_search_engine",
+                    "set_homepage",
+                    "set_show_bookmarks",
+                    "set_restore_session",
+                    "set_ntp_sites",
+                    "reset_zoom",
+                    "clear_history",
+                    "history_remove",
+                    "bookmark_remove",
+                    "set_close_last_tab_exits",
+                    "set_default_zoom",
+                    "set_search_url",
+                    "set_theme",
+                    "set_accent",
+                    "set_custom_colors",
+                    "download_remove",
+                    "download_clear",
+                    "download_open",
+                    "clear_site_data",
+                ];
+                let allowed = CHORDS.contains(&cmd)
+                    || (CONFIG.contains(&cmd)
+                        && self
+                            .tabs
+                            .iter()
+                            .find(|t| t.id == tab)
+                            .map(|t| internal_page(&t.url))
+                            .unwrap_or(false));
+                if allowed {
+                    self.on_chrome(msg);
                 }
             }
         }
@@ -1664,9 +1791,7 @@ impl App {
                 .iter()
                 .find(|t| t.id == id)
                 .and_then(|t| Shields::host_of(&t.url)),
-            None => self
-                .active_tab()
-                .and_then(|t| Shields::host_of(&t.url)),
+            None => self.active_tab().and_then(|t| Shields::host_of(&t.url)),
         };
         if let Some(host) = host.filter(|h| !h.is_empty()) {
             *self.stats.entry(host).or_insert(0) += n;
@@ -1760,6 +1885,14 @@ impl App {
         });
 
         let js = format!("window.applyState({state});");
+        {
+            let mut last = self.last_push.borrow_mut();
+            if *last == js {
+                return;
+            }
+            last.clear();
+            last.push_str(&js);
+        }
         if let Err(e) = self.chrome.evaluate_script(&js) {
             eprintln!("Bravest: applyState push failed: {e}");
         }
@@ -1796,7 +1929,9 @@ impl App {
                 }
                 // Real page loads feed tab search's history; repeat visits
                 // move to the end instead of piling duplicates.
-                if url.starts_with("http") && self.cfg.history.last().map(|s| s.as_str()) != Some(url.as_str()) {
+                if url.starts_with("http")
+                    && self.cfg.history.last().map(|s| s.as_str()) != Some(url.as_str())
+                {
                     self.cfg.history.push(url.clone());
                     if self.cfg.history.len() > 200 {
                         self.cfg.history.remove(0);
@@ -1922,12 +2057,7 @@ impl App {
             if let Ok(pos) = self.window.outer_position() {
                 let size = self.window.inner_size();
                 if size.width > 0 && size.height > 0 {
-                    self.cfg.window = Some([
-                        pos.x,
-                        pos.y,
-                        size.width as i32,
-                        size.height as i32,
-                    ]);
+                    self.cfg.window = Some([pos.x, pos.y, size.width as i32, size.height as i32]);
                 }
             }
         }
@@ -2184,8 +2314,7 @@ fn install_nav_sync(
                         } else {
                             drop(st);
                             let id_h = HSTRING::from(id);
-                            let _ =
-                                unsafe { cb_wv.RemoveScriptToExecuteOnDocumentCreated(&id_h) };
+                            let _ = unsafe { cb_wv.RemoveScriptToExecuteOnDocumentCreated(&id_h) };
                         }
                     }
                     Err(err) => eprintln!("Bravest: scriptlet registration failed: {err}"),
@@ -2499,7 +2628,7 @@ fn window_zoomed(window: &Window) -> bool {
 #[cfg(windows)]
 fn set_window_zoom(window: &Window, maximize: bool) {
     use tao::platform::windows::WindowExtWindows;
-    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_MAXIMIZE, SW_RESTORE};
+    use windows::Win32::UI::WindowsAndMessaging::{SW_MAXIMIZE, SW_RESTORE, ShowWindow};
     unsafe {
         let _ = ShowWindow(
             windows::Win32::Foundation::HWND(window.hwnd() as *mut core::ffi::c_void),
@@ -2564,7 +2693,10 @@ mod tests {
             resolve("rust lang", "google", Some("https://search.example/?q=")),
             "https://www.google.com/search?q=rust+lang"
         );
-        assert_eq!(resolve("https://example.com/a b", "bing", None), "https://example.com/a%20b");
+        assert_eq!(
+            resolve("https://example.com/a b", "bing", None),
+            "https://example.com/a%20b"
+        );
     }
 
     #[test]
@@ -2579,8 +2711,7 @@ mod tests {
         let mut cfg = config::Config::default();
         cfg.downloads.push(entry("old.bin", 1));
         cfg.downloads.push(entry("new.bin", 2));
-        let rows: Vec<Value> =
-            serde_json::from_str(&downloads_seed(&cfg)).expect("seed is json");
+        let rows: Vec<Value> = serde_json::from_str(&downloads_seed(&cfg)).expect("seed is json");
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0]["name"], "new.bin");
         assert_eq!(rows[0]["url"], "https://example.com/new.bin");
@@ -2591,8 +2722,7 @@ mod tests {
         for n in 0..150 {
             cfg.downloads.push(entry(&format!("f{n}.bin"), 100 + n));
         }
-        let capped: Vec<Value> =
-            serde_json::from_str(&downloads_seed(&cfg)).expect("seed is json");
+        let capped: Vec<Value> = serde_json::from_str(&downloads_seed(&cfg)).expect("seed is json");
         assert_eq!(capped.len(), 100);
         assert_eq!(capped[0]["name"], "f149.bin");
         assert_eq!(capped[99]["name"], "f50.bin");
@@ -2617,15 +2747,15 @@ mod tests {
 /// forward instead of starting a rival instance on the same config file.
 #[cfg(windows)]
 fn existing_instance_focused() -> bool {
-    use windows::core::{w, BOOL};
     use windows::Win32::Foundation::{
-        CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM,
+        CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM,
     };
     use windows::Win32::System::Threading::CreateMutexW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetClassNameW, GetWindowTextW, IsWindowVisible, SetForegroundWindow,
-        ShowWindow, SW_RESTORE,
+        EnumWindows, GetClassNameW, GetWindowTextW, IsWindowVisible, SW_RESTORE,
+        SetForegroundWindow, ShowWindow,
     };
+    use windows::core::{BOOL, w};
 
     // Held for the process lifetime; the OS releases it on exit.
     let Ok(handle) = (unsafe { CreateMutexW(None, false, w!("Local\\BravestSingleInstance")) })
@@ -2650,7 +2780,9 @@ fn existing_instance_focused() -> bool {
         let mut class = [0u16; 64];
         let cn = unsafe { GetClassNameW(hwnd, &mut class) };
         let is_main_class = cn > 0
-            && "Window Class".encode_utf16().eq(class[..cn as usize].iter().copied());
+            && "Window Class"
+                .encode_utf16()
+                .eq(class[..cn as usize].iter().copied());
         if !is_main_class {
             return BOOL(1);
         }
@@ -2703,10 +2835,8 @@ fn main() {
                 w.clamp(640, mon.width.max(640) as i32) as u32,
                 h.clamp(400, mon.height.max(400) as i32) as u32,
             );
-            let on_screen = x + 80 > 0
-                && x < mon.width as i32 - 80
-                && y >= -8
-                && y < mon.height as i32 - 40;
+            let on_screen =
+                x + 80 > 0 && x < mon.width as i32 - 80 && y >= -8 && y < mon.height as i32 - 40;
             (size, on_screen.then(|| PhysicalPosition::new(x, y)))
         }
         None => (default_size, None),
@@ -2810,4 +2940,3 @@ fn main() {
         }
     });
 }
-

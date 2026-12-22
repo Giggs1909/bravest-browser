@@ -5,7 +5,7 @@ edition = "2024"
 description = "A Brave-style browser shell in Rust: tao window, wry child webviews, Shields engine."
 authors = ["Giggs1909"]
 license = "MPL-2.0"
-repository = "https://github.com/Giggs1909/bravest"
+repository = "https://github.com/Giggs1909/bravest-browser"
 keywords = ["browser", "webview", "wry", "brave"]
 categories = ["gui", "web-programming"]
 
@@ -27,8 +27,8 @@ path = "src/bin/setup.rs"
 required-features = ["installer"]
 
 [dependencies]
-adblock = { version = "0.13.10", features = ["css-validation"] }
 base64 = "0.23"
+bravest-core = { path = "crates/bravest-core" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tao = "0.38.0"
@@ -45,3 +45,10 @@ windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security"
 lto = true
 codegen-units = 1
 strip = true
+# A browser shell has no recovery path for a panic; aborting drops the unwind
+# tables from every crate and the binary loads a little faster.
+panic = "abort"
+
+[workspace]
+members = ["crates/bravest-core"]
+

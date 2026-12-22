@@ -382,8 +382,37 @@ const INIT_JS: &str = r#"(() => {
   // title, and stops propagation. Keeping a second forwarder here only raced
   // it and overwrote the sequenced title with an unsequenced one.
   const S = __CONFIG__;
-  // Client hints still say Microsoft Edge and no arg can change them, so pages
-  // get a positive Bravest signal instead.
+  // WebView2 hard-codes Microsoft Edge in navigator.userAgentData and no
+  // browser argument changes it. Brave's build reports its own brand on top of
+  // Chromium, so the Edge entry is dropped and Bravest is appended the same way.
+  const UA_PLATFORM = /Mac/i.test(navigator.platform) ? 'macOS'
+    : /Win/i.test(navigator.platform) ? 'Windows' : 'Linux';
+  try {
+    const ua = navigator.userAgentData;
+    if (ua && Array.isArray(ua.brands)) {
+      const chromium = ua.brands.find(b => /chromium/i.test(b.brand));
+      const major = chromium ? chromium.version : '159';
+      const brands = ua.brands
+        .filter(b => !/edge/i.test(b.brand))
+        .concat([{ brand: 'Bravest', version: '__BRAVEST_VERSION__' }]);
+      const data = {
+        brands,
+        mobile: false,
+        platform: UA_PLATFORM,
+        getHighEntropyValues: (hints) => Promise.resolve({
+          brands, mobile: false, platform: UA_PLATFORM,
+          platformVersion: UA_PLATFORM === 'Windows' ? '10.0.0' : '',
+          architecture: 'x86', bitness: '64', model: '', wow64: false,
+          uaFullVersion: ua.uaFullVersion || (major + '.0.0.0'),
+          fullVersionList: brands.map(b => ({ brand: b.brand, version: b.brand === 'Bravest' ? '__BRAVEST_VERSION__' : (major + '.0.0.0') })),
+        }),
+        toJSON: () => ({ brands, mobile: false, platform: UA_PLATFORM }),
+      };
+      Object.defineProperty(Navigator.prototype, 'userAgentData', {
+        get: () => data, configurable: true,
+      });
+    }
+  } catch (e) { /* older engine without client hints */ }
   window.bravest = { version: '__BRAVEST_VERSION__' };
   const host = location.hostname.toLowerCase();
   const disabled = (S.disabled_hosts || []).some(h => host === h || host.endsWith('.' + h));
@@ -535,7 +564,8 @@ mod tests {
             Some("doubleclick.net")
         );
         assert_eq!(
-            s.blocked_by("https://www.googletagmanager.com/gtm.js").as_deref(),
+            s.blocked_by("https://www.googletagmanager.com/gtm.js")
+                .as_deref(),
             Some("www.googletagmanager.com")
         );
         assert_eq!(s.blocked_by("https://example.com/"), None);
@@ -588,7 +618,10 @@ mod tests {
         let fb = s.cosmetic_css("https://facebook.com/feed", &[], &[]);
         assert!(fb.contains(r#"[data-pagelet^="FeedUnit_0"]"#), "{fb}");
         let other = s.cosmetic_css("https://example.com/", &[], &[]);
-        assert!(!other.contains(r#"[data-pagelet^="FeedUnit_0"]"#), "{other}");
+        assert!(
+            !other.contains(r#"[data-pagelet^="FeedUnit_0"]"#),
+            "{other}"
+        );
         let yt = s.cosmetic_css("https://youtube.com/watch?v=1", &[], &[]);
         assert!(yt.contains(".video-ads"), "{yt}");
         assert!(yt.contains("ytd-ad-slot-renderer"), "{yt}");
@@ -600,9 +633,17 @@ mod tests {
     fn generic_class_and_id_selectors_respect_generichide() {
         let s = Shields::new(
             ShieldsConfig::default(),
-            &["##.ad-banner", "###banner-id", "@@||example.com^$generichide"],
+            &[
+                "##.ad-banner",
+                "###banner-id",
+                "@@||example.com^$generichide",
+            ],
         );
-        let css = s.cosmetic_css("https://other.example/", &toks(&["ad-banner"]), &toks(&["banner-id"]));
+        let css = s.cosmetic_css(
+            "https://other.example/",
+            &toks(&["ad-banner"]),
+            &toks(&["banner-id"]),
+        );
         assert!(css.contains(".ad-banner"), "{css}");
         assert!(css.contains("#banner-id"), "{css}");
 
@@ -621,7 +662,10 @@ mod tests {
     fn disabled_site_gets_empty_cosmetic_css() {
         let mut s = shields();
         s.toggle_for("facebook.com");
-        assert!(s.cosmetic_css("https://facebook.com/feed", &[], &[]).is_empty());
+        assert!(
+            s.cosmetic_css("https://facebook.com/feed", &[], &[])
+                .is_empty()
+        );
         assert!(!s.cosmetic_css("https://example.com/", &[], &[]).is_empty());
     }
 
@@ -629,7 +673,10 @@ mod tests {
     fn procedural_style_filters_become_css() {
         let s = Shields::new(
             ShieldsConfig::default(),
-            &["example.com##.promo:style(color: red)", "example.com##.promo:has-text(Ad)"],
+            &[
+                "example.com##.promo:style(color: red)",
+                "example.com##.promo:has-text(Ad)",
+            ],
         );
         let css = s.cosmetic_css("https://example.com/", &[], &[]);
         assert!(css.contains(".promo{"), "{css}");
@@ -657,7 +704,10 @@ mod tests {
         );
         let js = s.injected_script("https://example.com/");
         assert!(js.contains("function setConstant"), "{js}");
-        assert!(js.contains("setConstant(\"adsEnabled\", \"false\")"), "{js}");
+        assert!(
+            js.contains("setConstant(\"adsEnabled\", \"false\")"),
+            "{js}"
+        );
         assert!(s.injected_script("https://other.example/").is_empty());
         s.toggle_for("example.com");
         assert!(s.injected_script("https://example.com/").is_empty());
@@ -715,7 +765,10 @@ mod tests {
     #[test]
     fn bundled_lists_block_ads_and_leave_benign_sites_alone() {
         let s = Shields::new(ShieldsConfig::default(), &bundled_list_texts());
-        assert!(s.request_blocked("news.example", "https://securepubads.g.doubleclick.net/tag/js/gpt.js"));
+        assert!(s.request_blocked(
+            "news.example",
+            "https://securepubads.g.doubleclick.net/tag/js/gpt.js"
+        ));
         assert!(s.request_blocked("news.example", "https://doubleclick.net/ads.js"));
         // Only the downloaded EasyList covers this host; filters.txt has no rule for it.
         assert!(s.request_blocked("news.example", "https://adsafeprotected.com/ads.js"));
@@ -725,7 +778,7 @@ mod tests {
 
     #[test]
     fn cache_version_key_matches_cargo_lock() {
-        let lock = include_str!("../Cargo.lock");
+        let lock = include_str!("../../../Cargo.lock");
         let needle = format!("name = \"adblock\"\nversion = \"{ADBLOCK_CRATE_VERSION}\"");
         assert!(
             lock.contains(&needle),
@@ -760,7 +813,10 @@ mod tests {
         let cold = Shields::new_cached(cfg(), &sources, &path);
         let cache = std::fs::read(&path).expect("cold call writes the cache");
         assert!(cache.starts_with(CACHE_MAGIC));
-        assert_eq!(cache[CACHE_MAGIC.len()..CACHE_PREFIX_LEN], key_of(&sources)[..]);
+        assert_eq!(
+            cache[CACHE_MAGIC.len()..CACHE_PREFIX_LEN],
+            key_of(&sources)[..]
+        );
 
         let warm = Shields::new_cached(cfg(), &sources, &path);
         assert_eq!(std::fs::read(&path).expect("warm cache"), cache);
@@ -773,7 +829,10 @@ mod tests {
         let repaired = Shields::new_cached(cfg(), &sources, &path);
         let fixed = std::fs::read(&path).expect("repaired cache");
         assert!(fixed.starts_with(CACHE_MAGIC) && fixed.len() > CACHE_PREFIX_LEN);
-        assert_eq!(fixed[CACHE_MAGIC.len()..CACHE_PREFIX_LEN], key_of(&sources)[..]);
+        assert_eq!(
+            fixed[CACHE_MAGIC.len()..CACHE_PREFIX_LEN],
+            key_of(&sources)[..]
+        );
 
         // Changed list text invalidates the key and rewrites the cache.
         let changed = ["||more-ads.example^"];
@@ -781,13 +840,19 @@ mod tests {
         assert!(changed_engine.request_blocked("news.example", "https://more-ads.example/x.js"));
         assert!(!changed_engine.request_blocked("news.example", "https://ads.example/x.js"));
         let rewritten = std::fs::read(&path).expect("rewritten cache");
-        assert_eq!(rewritten[CACHE_MAGIC.len()..CACHE_PREFIX_LEN], key_of(&changed)[..]);
+        assert_eq!(
+            rewritten[CACHE_MAGIC.len()..CACHE_PREFIX_LEN],
+            key_of(&changed)[..]
+        );
 
         // Switching back rebuilds again rather than reusing the changed cache.
         let back = Shields::new_cached(cfg(), &sources, &path);
         assert!(back.request_blocked("news.example", "https://ads.example/x.js"));
         let restored = std::fs::read(&path).expect("restored cache");
-        assert_eq!(restored[CACHE_MAGIC.len()..CACHE_PREFIX_LEN], key_of(&sources)[..]);
+        assert_eq!(
+            restored[CACHE_MAGIC.len()..CACHE_PREFIX_LEN],
+            key_of(&sources)[..]
+        );
 
         for s in [&plain, &cold, &warm, &repaired, &back] {
             assert!(s.request_blocked("news.example", "https://ads.example/x.js"));
@@ -803,9 +868,13 @@ mod tests {
                     .starts_with("data:application/javascript;base64,"),
                 "{dec:?}"
             );
-            assert!(s.injected_script("https://example.com/").contains("setConstant"));
             assert!(
-                s.cosmetic_css("https://example.com/", &toks(&["ad-banner"]), &[]).contains(".ad-banner")
+                s.injected_script("https://example.com/")
+                    .contains("setConstant")
+            );
+            assert!(
+                s.cosmetic_css("https://example.com/", &toks(&["ad-banner"]), &[])
+                    .contains(".ad-banner")
             );
         }
         let _ = std::fs::remove_dir_all(&dir);
@@ -825,6 +894,9 @@ mod tests {
         assert!(s.injected_script(page).is_empty());
         let dec = s.decide_request("example.com", page, "xmlhttprequest");
         assert!(!dec.blocked, "{dec:?}");
-        assert!(dec.redirect.is_none() && dec.rewritten_url.is_none(), "{dec:?}");
+        assert!(
+            dec.redirect.is_none() && dec.rewritten_url.is_none(),
+            "{dec:?}"
+        );
     }
 }

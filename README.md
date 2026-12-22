@@ -3,31 +3,24 @@
 <h1>Bravest</h1>
 <p><strong>A Brave-style browser shell in Rust.</strong> One <code>tao</code> window, <code>wry</code> child webviews, an <code>adblock-rust</code> Shields engine, and native Android and iOS shells.</p>
 
-[![Release workflow](https://img.shields.io/github/actions/workflow/status/Giggs1909/bravest/release.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=release)](https://github.com/Giggs1909/bravest/actions/workflows/release.yml)
-[![Mobile workflow](https://img.shields.io/github/actions/workflow/status/Giggs1909/bravest/mobile.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=mobile)](https://github.com/Giggs1909/bravest/actions/workflows/mobile.yml)
-[![Latest release](https://img.shields.io/github/v/release/Giggs1909/bravest?style=for-the-badge&logo=github&logoColor=white&label=release)](https://github.com/Giggs1909/bravest/releases/latest)
-[![Total downloads](https://img.shields.io/github/downloads/Giggs1909/bravest/total?style=for-the-badge&logo=github&logoColor=white&label=downloads)](https://github.com/Giggs1909/bravest/releases)
-[![License](https://img.shields.io/github/license/Giggs1909/bravest?style=for-the-badge&label=license)](LICENSE)
+[![Release workflow](https://img.shields.io/github/actions/workflow/status/Giggs1909/bravest-browser/release.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=release)](https://github.com/Giggs1909/bravest-browser/actions/workflows/release.yml)
+[![Mobile workflow](https://img.shields.io/github/actions/workflow/status/Giggs1909/bravest-browser/mobile.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=mobile)](https://github.com/Giggs1909/bravest-browser/actions/workflows/mobile.yml)
+[![Latest release](https://img.shields.io/github/v/release/Giggs1909/bravest-browser?style=for-the-badge&logo=github&logoColor=white&label=release)](https://github.com/Giggs1909/bravest-browser/releases/latest)
+[![Total downloads](https://img.shields.io/github/downloads/Giggs1909/bravest-browser/total?style=for-the-badge&logo=github&logoColor=white&label=downloads)](https://github.com/Giggs1909/bravest-browser/releases)
+[![License](https://img.shields.io/github/license/Giggs1909/bravest-browser?style=for-the-badge&label=license)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.100.1-orange?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-2f81f7?style=flat-square)](#feature-matrix)
-[![Stars](https://img.shields.io/github/stars/Giggs1909/bravest?style=flat-square&logo=github&label=stars)](https://github.com/Giggs1909/bravest/stargazers)
-[![Issues](https://img.shields.io/github/issues/Giggs1909/bravest?style=flat-square&logo=github&label=issues)](https://github.com/Giggs1909/bravest/issues)
-[![Last commit](https://img.shields.io/github/last-commit/Giggs1909/bravest?style=flat-square&logo=github&label=last%20commit)](https://github.com/Giggs1909/bravest/commits/master)
-[![Repo size](https://img.shields.io/github/repo-size/Giggs1909/bravest?style=flat-square&logo=github&label=repo%20size)](https://github.com/Giggs1909/bravest)
+[![Stars](https://img.shields.io/github/stars/Giggs1909/bravest-browser?style=flat-square&logo=github&label=stars)](https://github.com/Giggs1909/bravest-browser/stargazers)
+[![Issues](https://img.shields.io/github/issues/Giggs1909/bravest-browser?style=flat-square&logo=github&label=issues)](https://github.com/Giggs1909/bravest-browser/issues)
+[![Last commit](https://img.shields.io/github/last-commit/Giggs1909/bravest-browser?style=flat-square&logo=github&label=last%20commit)](https://github.com/Giggs1909/bravest-browser/commits/master)
+[![Repo size](https://img.shields.io/github/repo-size/Giggs1909/bravest-browser?style=flat-square&logo=github&label=repo%20size)](https://github.com/Giggs1909/bravest-browser)
 
 </div>
 
 Bravest is a desktop browser shell written in Rust around [`tao`](https://github.com/tauri-apps/tao) and [`wry`](https://github.com/tauri-apps/wry): a single native window hosts a transparent chrome strip and one child webview per tab, rendering with WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux. The same repository ships separate native mobile shells: a Kotlin `WebView` app for Android and a SwiftUI `WKWebView` app for iOS, both with an AMOLED-black home screen. Shields runs Brave's [`adblock-rust`](https://github.com/brave/adblock-rust) engine over bundled Brave, EasyList, EasyPrivacy, and uBlock Origin filter lists; network-level request blocking is wired through WebView2 on Windows, while the cosmetic-hiding and scriptlet layers run on all three desktop backends. Settings live in one hand-editable JSON file, and the whole desktop build is three Cargo commands.
 
-## Screenshots
-
-| Screenshot | Screenshot |
-|:---:|:---:|
-| ![New Tab](shot-max.png)<br>**New Tab** | ![Omnibox autocomplete dropdown](shot-ac.png)<br>**Omnibox autocomplete** |
-| ![Settings: search engine, custom URL, homepage](shot-settings2.png)<br>**Settings — search engine, custom URL, homepage** | ![Settings: keyboard shortcuts](shot-settings3.png)<br>**Settings — keyboard shortcuts** |
-| ![Settings: per-site zoom, browsing data, downloads](shot-settings4.png)<br>**Settings — zoom, browsing data, downloads** | ![Hamburger menu over Downloads](shot-menu2.png)<br>**Hamburger menu over Downloads** |
-| ![Downloads empty state](shot-afterw.png)<br>**Downloads — empty state** | |
+On Windows the Chromium engine arrives as WebView2, the same way Brave's engine arrives as Chromium: the Edge-branded surfaces (Collections, Sidebar, Shopping, Copilot, Edge autofill and read-aloud) are disabled at the command line, the `Edg/` token is stripped from the user agent, and `navigator.userAgentData` reports `Bravest` instead of `Microsoft Edge`.
 
 ## Feature matrix
 
@@ -95,17 +88,20 @@ Every option is stored in `%APPDATA%\Bravest\config.json` as pretty-printed JSON
 
 ## Install
 
-Prebuilt artifacts are attached to the [latest GitHub release](https://github.com/Giggs1909/bravest/releases/latest).
+Prebuilt artifacts are attached to the [latest GitHub release](https://github.com/Giggs1909/bravest-browser/releases/latest).
 
 | Platform | Artifact |
 | --- | --- |
-| Windows x64 | `bravest-<version>-windows-x64.zip` |
-| Windows ARM64 | `bravest-<version>-windows-arm64.zip` |
-| macOS Apple silicon | `bravest-<version>-macos-arm64.dmg` |
-| macOS Intel | `bravest-<version>-macos-x64.dmg` |
-| Linux amd64 | `bravest-<version>-linux-amd64.deb` |
-| Linux arm64 | `bravest-<version>-linux-arm64.deb` |
-| Android | `bravest-<version>-android.apk` |
+| Windows x64 | `BravestBrowserStandaloneSetup.exe`, `bravest-v<version>-win32-x64.zip` |
+| Windows ARM64 | `BravestBrowserStandaloneSetupArm64.exe`, `bravest-v<version>-win32-arm64.zip` |
+| macOS Apple silicon | `Bravest-Browser-arm64.dmg`, `Bravest-Browser-arm64.pkg` |
+| macOS Intel | `Bravest-Browser-x64.dmg`, `Bravest-Browser-x64.pkg` |
+| macOS universal | `Bravest-Browser-universal.dmg`, `Bravest-Browser-universal.pkg` |
+| Linux amd64 | `bravest-browser_<version>_amd64.deb`, `bravest-browser-<version>-1.x86_64.rpm` |
+| Linux arm64 | `bravest-browser_<version>_arm64.deb`, `bravest-browser-<version>-1.aarch64.rpm` |
+| Android | `BravestMonoarm64.apk`, `Bravestarm64Universal.apk`, `BravestUniversal.aab` |
+
+Every asset ships with a `.sha256` next to it, plus one combined `SHA256SUMS.txt` per release.
 
 Windows also ships `BravestSetup.exe`, a self-contained installer that extracts the release binary to `%LOCALAPPDATA%\Bravest\Application\bravest.exe`, creates Start Menu and Desktop shortcuts, and registers under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Bravest`; `BravestSetup.exe --uninstall` removes shortcuts and registry entries. It never touches an installed Brave browser.
 
@@ -156,7 +152,8 @@ Full IPC contract, allowlists, tab model, Shields pipeline, and theme token flow
 
 ## Contributing, security, license
 
-- **Contributing** — [CONTRIBUTING.md](CONTRIBUTING.md); build notes in [docs/BUILD.md](docs/BUILD.md); bug and feature forms in [.github/ISSUE_TEMPLATE](.github/ISSUE_TEMPLATE).
+- **Contributing** - [CONTRIBUTING.md](CONTRIBUTING.md); build notes in [docs/BUILD.md](docs/BUILD.md); bug and feature forms in [.github/ISSUE_TEMPLATE](.github/ISSUE_TEMPLATE).
+- **Ecosystem** - [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) lists the Rust browsers Bravest was measured against (Brave, Servo, Sirocco, Verso, Blitz, Chuzz, wry) and exactly what was borrowed from each.
 - **Security** — report vulnerabilities privately via GitHub Security Advisories; see [SECURITY.md](SECURITY.md).
 - **License** — Mozilla Public License 2.0 ([LICENSE](LICENSE)); third-party components and bundled filter lists are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

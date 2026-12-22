@@ -150,7 +150,17 @@ pub fn capture(
         let old_crop = SelectObject(crop_dc, crop_bmp);
         // SRCCOPY
         let mut ok = printed
-            && BitBlt(crop_dc, 0, 0, cw, ch, full_dc, off_x, off_y + skip_top, 0x00CC_0020) != 0;
+            && BitBlt(
+                crop_dc,
+                0,
+                0,
+                cw,
+                ch,
+                full_dc,
+                off_x,
+                off_y + skip_top,
+                0x00CC_0020,
+            ) != 0;
 
         let mut buf = vec![0u8; cw as usize * ch as usize * 4];
         let mut bi = BITMAPINFO {
@@ -295,7 +305,11 @@ fn crc32(data: &[u8]) -> u32 {
     for (n, slot) in table.iter_mut().enumerate() {
         let mut c = n as u32;
         for _ in 0..8 {
-            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
         }
         *slot = c;
     }

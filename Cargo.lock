@@ -146,8 +146,8 @@ dependencies = [
 name = "bravest"
 version = "0.1.0"
 dependencies = [
- "adblock",
  "base64",
+ "bravest-core",
  "serde",
  "serde_json",
  "tao",
@@ -155,6 +155,16 @@ dependencies = [
  "webview2-com",
  "windows",
  "wry",
+]
+
+[[package]]
+name = "bravest-core"
+version = "0.1.0"
+dependencies = [
+ "adblock",
+ "serde",
+ "serde_json",
+ "url",
 ]
 
 [[package]]

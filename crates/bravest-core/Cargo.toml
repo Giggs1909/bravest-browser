@@ -1,0 +1,20 @@
+[package]
+name = "bravest-core"
+version = "0.1.0"
+edition = "2024"
+description = "Shared Bravest logic: settings, themes, and the Shields engine."
+authors = ["Giggs1909"]
+license = "MPL-2.0"
+repository = "https://github.com/Giggs1909/bravest-browser"
+
+# rlib for the desktop shell, cdylib for Android's JNI/FFI bridge, staticlib
+# for the iOS app target.
+[lib]
+name = "bravest_core"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+adblock = { version = "0.13.10", features = ["css-validation"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+url = "2.5.9"

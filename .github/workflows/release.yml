@@ -70,7 +70,7 @@ jobs:
           if [ -n "${IN_CHANNEL:-}" ]; then channel="$IN_CHANNEL"; fi
 
           version=""
-          if [ "$channel" = "release" ] || [ "$channel" = "prerelease" ]; then
+          if [[ "$tag" =~ ^v[0-9] ]]; then
             version="${tag#v}"
             version="${version%%-*}"
           fi
@@ -78,6 +78,10 @@ jobs:
             version=$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' Cargo.toml | head -n1)
           fi
           [ -n "$version" ] || { echo "cannot determine version" >&2; exit 1; }
+          case "$version" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "unexpected version: $version" >&2; exit 1 ;;
+          esac
 
           pre="true"
           latest="false"

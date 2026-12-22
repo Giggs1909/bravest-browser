@@ -2,6 +2,26 @@
 
 All notable changes to Bravest are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions use [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-22
+
+### Added
+
+- **Command palette** - `Ctrl+Shift+P` (alias `Ctrl+Shift+A`) opens one list over open tabs, history, and 18 shell commands, scored by a subsequence match. Commands are weighted above tabs so typing `zoom` reaches `Zoom in` before a matching URL. Commands only enter the list once you type, so the empty palette still opens on tabs and history.
+- **Shared core crate** - `crates/bravest-core` carries config, Shields, and the filter lists as `rlib` + `cdylib` + `staticlib`, with a C ABI (`bravest_version`, `bravest_default_config_json`, `bravest_theme_tokens_json`, `bravest_free_string`) so the Android and iOS shells can reuse the same config and blocking engine.
+- **Responsive chrome** - the toolbar now degrades in a fixed order instead of collapsing: menus cap at the viewport at 1000 px, tabs shrink to 170 px at 860 px, Home drops at 720 px, inactive tabs go icon-only and the star hides at 620 px, and the nav buttons tighten to 26 px at 460 px. The address bar never loses width and the window buttons never move.
+- **Responsive pages** - New Tab drops to a two-column tile grid under 480 px; Settings, History, Downloads, and Bookmarks trim their side padding under 520 px.
+
+### Changed
+
+- **Engine identity** - every `msEdge*` WebView2 feature is now disabled, `Edg/` is stripped from the user agent, and `navigator.userAgentData` is overridden to report `Bravest`, so no site sees an Edge build.
+- **Startup and memory** - browser flags now include `--process-per-site`, `--renderer-process-limit=4`, `--disable-background-networking`, `--disable-component-update`, `--disable-domain-reliability`, `--disable-sync`, `--disable-breakpad`, `--no-first-run`, `--no-default-browser-check`, and a 128 MiB disk cache.
+- **State pushes** - the shell drops a chrome-state push when the serialized payload is identical to the last one, so idle tabs stop re-rendering the strip.
+- **Release profile** - `panic = "abort"` alongside `lto` and `strip` for a smaller binary.
+
+### Fixed
+
+- Release builds now link with a complete GNU binutils set, which also restores `windres` and embeds the application icon.
+
 ## [0.1.0] - 2026-12-21
 
 First public release. Built with Rust 1.100.1; crate version `0.1.0`.

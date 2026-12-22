@@ -207,6 +207,30 @@ html.ac #ac{display:block}
 ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--bg,#000000)}
 ::-webkit-scrollbar-thumb{background:var(--line,#2e2e2e);border-radius:6px;border:2px solid var(--bg,#000000)}
 ::-webkit-scrollbar-thumb:hover{background:var(--dim,#4a4a4a)}
+
+/* ---- narrow windows: the strip gives up width in a fixed order so the
+   address bar never collapses and the window buttons never move ---- */
+@media (max-width:1000px){
+  #menu{width:min(288px,calc(100vw - 16px))}
+  #tmenu{max-width:calc(100vw - 12px)}
+}
+@media (max-width:860px){
+  .tab{flex:0 1 170px}
+  #bmbar{padding:0 4px}
+}
+@media (max-width:720px){
+  #home{display:none}
+  #omni{margin:0 4px}
+}
+@media (max-width:620px){
+  .tab:not(.active){flex:0 0 44px;padding:0;justify-content:center;gap:0}
+  .tab:not(.active) .t,.tab:not(.active) .x{display:none}
+  #star{display:none}
+}
+@media (max-width:460px){
+  .nav{flex:0 0 26px;width:26px}
+  #shields{flex:0 0 28px;width:28px}
+}
 </style>
 </head>
 <body>
@@ -322,7 +346,7 @@ html.ac #ac{display:block}
 <div id="tmenu"></div>
 
 <div id="tsearch"><div id="tsbox">
-  <input id="tsq" placeholder="Search tabs and history" spellcheck="false" autocomplete="off">
+  <input id="tsq" placeholder="Search tabs, history and commands" spellcheck="false" autocomplete="off">
   <div id="tslist"></div>
 </div></div>
 
@@ -463,9 +487,31 @@ window.applyState = function (state) {
  } catch (e) { send('log', { m: 'applyState threw: ' + e }); }
 };
 
-/* ---- tab search overlay (Ctrl+Shift+A) : fuzzy over open tabs + history ---- */
+/* ---- command palette (Ctrl+Shift+P) : fuzzy over tabs + history + commands ----
+   One list instead of Chrome's three separate surfaces. Every entry posts a
+   command the shell already handles, so the palette adds no IPC. */
 let tsItems = [], tsSel = 0;
 const tsUp = () => document.documentElement.classList.contains('tsearch');
+const TS_COMMANDS = [
+  ['New tab', 'new_tab', 'Ctrl+T'],
+  ['Reload', 'reload', 'Ctrl+R'],
+  ['Home', 'home', 'Alt+Home'],
+  ['Bookmark this page', 'bookmark', 'Ctrl+D'],
+  ['Toggle Shields', 'toggle_shields', ''],
+  ['Find on page', 'find_open', 'Ctrl+F'],
+  ['Print', 'print', 'Ctrl+P'],
+  ['History', 'open_history', 'Ctrl+H'],
+  ['Downloads', 'open_downloads', 'Ctrl+J'],
+  ['Bookmarks', 'open_bookmarks', 'Ctrl+Shift+O'],
+  ['Bookmarks bar', 'toggle_bookmarks_bar', 'Ctrl+Shift+B'],
+  ['Settings', 'open_settings', 'Ctrl+,'],
+  ['Zoom in', 'zoom_in', 'Ctrl+='],
+  ['Zoom out', 'zoom_out', 'Ctrl+-'],
+  ['Reset zoom', 'zoom_reset', 'Ctrl+0'],
+  ['Developer tools', 'devtools', 'F12'],
+  ['Full screen', 'fullscreen', 'F11'],
+  ['Exit', 'quit', ''],
+];
 function tsScore(q, s) {
   s = (s || '').toLowerCase();
   if (!q) return 1;
@@ -493,21 +539,29 @@ function renderTS(q) {
     const sc = q ? tsScore(q, u) : 1;
     if (sc) pool.push({ sc, kind: 'hist', url: u, title: u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') });
   }
+  // Commands only enter the list once the user types, so the empty palette
+  // still opens on tabs and history.
+  if (q) for (const [label, cmd, key] of TS_COMMANDS) {
+    const sc = tsScore(q, label);
+    if (sc) pool.push({ sc: sc + 3, kind: 'cmd', cmd, title: label, url: '', key });
+  }
   pool.sort((a, b) => b.sc - a.sc);
   tsItems = pool.slice(0, 12);
   tsSel = 0;
-  if (!tsItems.length) { tslistEl.innerHTML = '<div class="tsempty">No matching tabs or history</div>'; return; }
+  if (!tsItems.length) { tslistEl.innerHTML = '<div class="tsempty">No matching tabs, history or commands</div>'; return; }
+  const kkLabel = it => it.kind === 'tab' ? 'tab' : it.kind === 'cmd' ? 'command' : 'history';
   tslistEl.innerHTML = tsItems.map((it, n) =>
     '<div class="tsi' + (n === tsSel ? ' sel' : '') + '" data-n="' + n + '">' +
       favHTML(it.url) +
       '<span class="tt"></span>' +
       '<span class="uu"></span>' +
-      '<span class="kk">' + (it.kind === 'tab' ? 'tab' : 'history') + '</span>' +
+      '<span class="kk">' + kkLabel(it) + '</span>' +
     '</div>').join('');
   // textContent so a page title can never inject markup into the strip
   tslistEl.querySelectorAll('.tsi').forEach((el, n) => {
-    el.querySelector('.tt').textContent = tsItems[n].title;
-    el.querySelector('.uu').textContent = tsItems[n].kind === 'tab' ? tsItems[n].url : '';
+    const it = tsItems[n];
+    el.querySelector('.tt').textContent = it.title;
+    el.querySelector('.uu').textContent = it.kind === 'cmd' ? (it.key || '') : it.kind === 'tab' ? it.url : '';
   });
 }
 function tsPick(n) {
@@ -515,7 +569,10 @@ function tsPick(n) {
   if (!it) return;
   closeTS();
   if (it.kind === 'tab') send('select_tab', { id: it.id });
-  else send('new_tab', { url: it.url });
+  else if (it.kind === 'hist') send('new_tab', { url: it.url });
+  // find_open toggles a chrome-only bar, so it never reaches the shell
+  else if (it.cmd === 'find_open') openFind();
+  else send(it.cmd);
 }
 function tsMove(d) {
   if (!tsItems.length) return;
@@ -937,6 +994,7 @@ addrEl.addEventListener('keydown', e => {
 document.addEventListener('keydown', e => {
   const ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); tsUp() ? closeTS() : window.openTabSearch(); }
+  else if (ctrl && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); tsUp() ? closeTS() : window.openTabSearch(); }
   else if (tsUp()) { /* overlay owns the keyboard while open */ }
   else if (ctrl && e.shiftKey && e.key.toLowerCase() === 'b') { e.preventDefault(); send('toggle_bookmarks_bar'); }
   else if (ctrl && e.shiftKey && e.key.toLowerCase() === 't') { e.preventDefault(); send('reopen_tab'); }

@@ -2434,6 +2434,7 @@ const PAGE_KEYS_JS: &str = r#"(() => {
       else if (e.key === 'Tab') m = { cmd: shift ? 'prev_tab' : 'next_tab' };
       else if (k === 'l') m = { cmd: 'focus_omnibox' };
       else if (k === 'a' && shift) m = { cmd: 'tab_search' };
+      else if (k === 'p' && shift) m = { cmd: 'tab_search' };
       else if (k === 's' && shift) m = { cmd: 'screenshot' };
       else if (k === 'p') m = { cmd: 'print' };
       else if (k === 'h') m = { cmd: 'open_history' };

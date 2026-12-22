@@ -28,6 +28,7 @@ On Windows the Chromium engine arrives as WebView2, the same way Brave's engine 
 | --- | :---: | :---: | :---: | :---: | :---: |
 | Tabs | ✅ | ✅ | ✅ | ✅ | — |
 | Tab search | ✅ | ✅ | ✅ | — | — |
+| Command palette (tabs + history + commands) | ✅ | ✅ | ✅ | — | — |
 | Drag to reorder tabs | ✅ | ✅ | ✅ | — | — |
 | Pinned tabs | ✅ | ✅ | ✅ | — | — |
 | Omnibox autocomplete | ✅ | ✅ | ✅ | — | — |
@@ -51,7 +52,7 @@ On Windows the Chromium engine arrives as WebView2, the same way Brave's engine 
 
 - Shields network-request blocking hooks WebView2 on Windows only. On macOS and Linux the same `adblock-rust` engine still supplies cosmetic hiding and scriptlets, and top-level navigations still pass through `blocked_by`; wry 0.58 exposes no subresource request interception on `WKWebView` or `WebKitGTK`, so the per-site Shields toggle there switches the cosmetic and scriptlet layer only.
 - Android and iOS do not wire the Shields engine in 0.1.0. Android ships a multi-tab WebView shell with downloads through `DownloadManager`; iOS ships a single `WKWebView` with the native AMOLED home screen.
-- On Windows, requests send `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/<major>.0.0.0 Safari/537.36 Bravest/0.1.0` with no `Edg/` token; `<major>` is read from the installed WebView2 runtime (falling back to `159`). `navigator.userAgentData` still reports Microsoft Edge, and the renderer process is `msedgewebview2.exe`.
+- On Windows, requests send `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/<major>.0.0.0 Safari/537.36 Bravest/0.1.0` with no `Edg/` token; `<major>` is read from the installed WebView2 runtime (falling back to `159`). Every `msEdge*` WebView2 feature flag is disabled and `navigator.userAgentData` is overridden to report `Bravest`, so no site is served the Edge identity. The renderer process is still `msedgewebview2.exe`, because that is the runtime Bravest ships on.
 
 ## Fully customizable
 
@@ -85,6 +86,27 @@ Every option is stored in `%APPDATA%\Bravest\config.json` as pretty-printed JSON
   "shields": { "default_on": true, "disabled_hosts": [] }
 }
 ```
+
+## Keyboard
+
+Chords work from the chrome and from a page, because `PAGE_KEYS_JS` is installed as a document-start script in every webview.
+
+| Chord | Action | Chord | Action |
+| --- | --- | --- | --- |
+| `Ctrl+T` | New tab | `Ctrl+W` | Close tab |
+| `Ctrl+R` / `F5` | Reload | `Ctrl+Shift+T` | Reopen closed tab |
+| `Ctrl+Tab` | Next tab | `Ctrl+Shift+Tab` | Previous tab |
+| `Ctrl+L` / `F6` | Focus address bar | `Alt+←` / `Alt+→` | Back / forward |
+| `Alt+Home` | Homepage | `Ctrl+D` | Bookmark this page |
+| `Ctrl+F` | Find in page | `Ctrl+P` | Print |
+| `Ctrl+H` | History | `Ctrl+J` | Downloads |
+| `Ctrl+Shift+O` | Bookmarks | `Ctrl+Shift+B` | Bookmarks bar |
+| `Ctrl+,` | Settings | `Ctrl+Shift+S` | Screenshot |
+| `Ctrl+=` / `Ctrl+-` | Zoom in / out | `Ctrl+0` | Reset zoom |
+| `F11` | Full screen | `F12` | DevTools |
+| `Ctrl+Shift+P` | Command palette | `Ctrl+Shift+A` | Command palette (alias) |
+
+The command palette is one list over open tabs, history, and 18 shell commands, scored by subsequence match. Commands are weighted above tabs, so `zoom` reaches *Zoom in* before a matching URL, and they only enter the list once you type — an empty palette still opens on tabs and history. Selecting a command runs the same IPC the menu does, so nothing is duplicated between the two surfaces.
 
 ## Install
 

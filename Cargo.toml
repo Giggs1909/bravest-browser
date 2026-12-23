@@ -1,6 +1,6 @@
 [package]
 name = "bravest"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "A Brave-style browser shell in Rust: tao window, wry child webviews, Shields engine."
 authors = ["Giggs1909"]

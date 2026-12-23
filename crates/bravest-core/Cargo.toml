@@ -1,6 +1,6 @@
 [package]
 name = "bravest-core"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Shared Bravest logic: settings, themes, and the Shields engine."
 authors = ["Giggs1909"]

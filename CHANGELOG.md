@@ -2,6 +2,14 @@
 
 All notable changes to Bravest are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions use [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-23
+
+### Added
+
+- **Private tabs** - `Ctrl+Shift+N`, the app menu, or the command palette opens a tab that never touches history, the saved session, the per-host zoom table, or the reopen-closed stack. The New Tab grid shows default quick links only, the tab is styled with a grey inset bar, grayscale favicon and italic title, and closing it adds nothing to `Ctrl+Shift+T`.
+- **Per-site Shields panel** - clicking the lion opens a small panel under it showing the site host, the number of requests blocked on that site, and a single toggle that flips Shields for that host. `Escape` or a click outside closes it, and every other overlay closes this one when it opens.
+- **Split View** - `Ctrl+Shift+\` or the tab context menu shows a second tab beside the active one, each owning half the content area. The active tab keeps the left pane and keyboard focus, the partner tab is marked with an accent underline, and closing, selecting, or opening a tab clears a stale split.
+
 ## [0.1.1] - 2026-12-22
 
 ### Added

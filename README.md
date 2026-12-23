@@ -20,12 +20,15 @@
 
 Bravest is a desktop browser shell written in Rust around [`tao`](https://github.com/tauri-apps/tao) and [`wry`](https://github.com/tauri-apps/wry): a single native window hosts a transparent chrome strip and one child webview per tab, rendering with WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux. The same repository ships separate native mobile shells: a Kotlin `WebView` app for Android and a SwiftUI `WKWebView` app for iOS, both with an AMOLED-black home screen. Shields runs Brave's [`adblock-rust`](https://github.com/brave/adblock-rust) engine over bundled Brave, EasyList, EasyPrivacy, and uBlock Origin filter lists; network-level request blocking is wired through WebView2 on Windows, while the cosmetic-hiding and scriptlet layers run on all three desktop backends. Settings live in one hand-editable JSON file, and the whole desktop build is three Cargo commands.
 
-On Windows the Chromium engine arrives as WebView2, the same way Brave's engine arrives as Chromium: the Edge-branded surfaces (Collections, Sidebar, Shopping, Copilot, Edge autofill and read-aloud) are disabled at the command line, the `Edg/` token is stripped from the user agent, and `navigator.userAgentData` reports `Bravest` instead of `Microsoft Edge`.
+On Windows the Chromium engine arrives as WebView2 — the Chromium Blink/V8 runtime inside Microsoft's WebView2 — the same way Brave's engine arrives as Chromium: the Edge-branded surfaces (Collections, Sidebar, Shopping, Copilot, Edge autofill and read-aloud) are disabled at the command line, the `Edg/` token is stripped from the user agent, and `navigator.userAgentData` reports `Bravest` instead of `Microsoft Edge`.
 
 ## Feature matrix
 
 | Feature | Windows | macOS | Linux | Android | iOS |
 | --- | :---: | :---: | :---: | :---: | :---: |
+| Private tabs | ✅ | ✅ | ✅ | — | — |
+| Split View | ✅ | ✅ | ✅ | — | — |
+| Per-site Shields panel | ✅ | ✅ | ✅ | — | — |
 | Tabs | ✅ | ✅ | ✅ | ✅ | — |
 | Tab search | ✅ | ✅ | ✅ | — | — |
 | Command palette (tabs + history + commands) | ✅ | ✅ | ✅ | — | — |
@@ -107,9 +110,10 @@ Chords work from the chrome and from a page, because `PAGE_KEYS_JS` is installed
 | `Ctrl+=` / `Ctrl+-` | Zoom in / out | `Ctrl+0` | Reset zoom |
 | `F11` | Full screen | `F12` | DevTools |
 | `F9` | Reader mode | `Ctrl+Shift+P` | Command palette |
-| `Ctrl+Shift+A` | Command palette (alias) | | |
+| `Ctrl+Shift+A` | Command palette (alias) | `Ctrl+Shift+N` | Private tab |
+| `Ctrl+Shift+\` | Split view with current tab | | |
 
-The command palette is one list over open tabs, history, and 19 shell commands, scored by subsequence match. Commands are weighted above tabs, so `zoom` reaches *Zoom in* before a matching URL, and they only enter the list once you type — an empty palette still opens on tabs and history. Selecting a command runs the same IPC the menu does, so nothing is duplicated between the two surfaces.
+The command palette is one list over open tabs, history, and 21 shell commands, scored by subsequence match. Commands are weighted above tabs, so `zoom` reaches *Zoom in* before a matching URL, and they only enter the list once you type — an empty palette still opens on tabs and history. Selecting a command runs the same IPC the menu does, so nothing is duplicated between the two surfaces.
 
 ## Install
 
@@ -159,7 +163,7 @@ cargo build --release
 
 - [`tao`](https://github.com/tauri-apps/tao) owns the native window and event loop; [`wry`](https://github.com/tauri-apps/wry) creates one transparent chrome webview plus one child webview per tab.
 - Chrome pages and tab pages speak to Rust over a document-title IPC channel (`'B' + JSON`), with helper scripts injected at document start.
-- `CHORDS` (25 global shortcut commands) and `CONFIG` (19 settings commands, accepted only from internal pages) gate what a page is allowed to ask Rust to do.
+- `CHORDS` (28 global shortcut commands) and `CONFIG` (20 settings commands, accepted only from internal pages) gate what a page is allowed to ask Rust to do.
 - Shields builds an `adblock-rust` engine from bundled lists plus user `filters/*.txt`, caches it by content hash, blocks requests through WebView2 on Windows, and injects cosmetic CSS and scriptlets.
 - Settings persist as JSON at `%APPDATA%\Bravest\config.json`; theme presets resolve to CSS tokens pushed into every webview.
 
@@ -167,10 +171,7 @@ Full IPC contract, allowlists, tab model, Shields pipeline, and theme token flow
 
 ## Roadmap
 
-- Private mode
-- Per-site Shields panel
 - Password manager
-- Reader mode
 - Tab groups
 - Extensions
 - Sync
@@ -178,7 +179,7 @@ Full IPC contract, allowlists, tab model, Shields pipeline, and theme token flow
 ## Contributing, security, license
 
 - **Contributing** - [CONTRIBUTING.md](CONTRIBUTING.md); build notes in [docs/BUILD.md](docs/BUILD.md); bug and feature forms in [.github/ISSUE_TEMPLATE](.github/ISSUE_TEMPLATE).
-- **Ecosystem** - [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) lists the Rust browsers Bravest was measured against (Brave, Servo, Sirocco, Verso, Blitz, Chuzz, wry) and exactly what was borrowed from each.
+- **Ecosystem** - [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) lists the Rust browsers Bravest was measured against (Brave, Chromium, Servo, Sirocco, Verso, Blitz, Chuzz, wry) and exactly what was borrowed from each.
 - **Security** — report vulnerabilities privately via GitHub Security Advisories; see [SECURITY.md](SECURITY.md).
 - **License** — Mozilla Public License 2.0 ([LICENSE](LICENSE)); third-party components and bundled filter lists are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

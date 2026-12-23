@@ -6,16 +6,6 @@ on:
       - 'debug'
       - 'pre-release'
       - 'v*'
-    branches:
-      - master
-    paths:
-      - 'src/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'build.rs'
-      - 'assets/**'
-      - 'android/**'
-      - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
       channel:

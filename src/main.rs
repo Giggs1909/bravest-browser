@@ -299,6 +299,21 @@ fn start_url(cfg: &config::Config) -> String {
     )
 }
 
+/// Private new-tab page: same shell as the new tab, but quick links are empty
+/// because private tabs never read or write history. A separate file name
+/// keeps `page_url`'s content-compare rewrite from thrashing between them.
+fn private_url(cfg: &config::Config) -> String {
+    page_url(
+        "private.html",
+        &themed(
+            &START_HTML
+                .replace("__LION__", LION.trim())
+                .replace("__SEED__", "[]"),
+            cfg,
+        ),
+    )
+}
+
 /// History internal page, seeded from real history at open time (newest first).
 fn history_url(cfg: &config::Config) -> String {
     let sites: Vec<Value> = cfg
@@ -475,6 +490,7 @@ fn themed(html: &str, cfg: &config::Config) -> String {
 
 enum Source {
     Url(String),
+    Private(String),
 }
 
 enum AppEvent {
@@ -521,6 +537,9 @@ struct Tab {
     title: String,
     /// Pinned tabs render as compact favicon-only chips and cluster left.
     pinned: bool,
+    /// Private tabs keep their pages out of history, session restore, zoom
+    /// persistence and the closed-tab stack.
+    private: bool,
     /// Per-tab page zoom factor; Ctrl+= / Ctrl+- / Ctrl+0 drive it.
     zoom: f64,
     /// Last DOM class/id tokens reported by the page; generic cosmetic
@@ -536,6 +555,9 @@ struct App {
     env: ICoreWebView2Environment,
     tabs: Vec<Tab>,
     active: u64,
+    /// Second tab shown beside the active one, splitting the content area.
+    /// Rendered to the right of the active tab; `None` when not split.
+    split: Option<u64>,
     next_id: u64,
     shields: Arc<Mutex<Shields>>,
     stats: HashMap<String, u64>,
@@ -613,6 +635,7 @@ impl App {
             env,
             tabs: Vec::new(),
             active: 0,
+            split: None,
             next_id: 1,
             shields,
             stats: HashMap::new(),
@@ -729,7 +752,10 @@ impl App {
     fn open_tab(&mut self, source: Source) {
         let id = self.next_id;
         self.next_id += 1;
-        let Source::Url(initial_url) = source;
+        let (initial_url, private) = match source {
+            Source::Url(url) => (url, false),
+            Source::Private(url) => (url, true),
+        };
         let doc_host = Arc::new(Mutex::new(
             Shields::host_of(&initial_url).unwrap_or_default(),
         ));
@@ -830,6 +856,7 @@ impl App {
                     doc_host,
                     title: "New Tab".into(),
                     pinned: false,
+                    private,
                     zoom: init_zoom,
                     cosm_classes: Vec::new(),
                     cosm_ids: Vec::new(),
@@ -841,6 +868,7 @@ impl App {
                     }
                 }
                 self.active = id;
+                self.split = None;
                 self.relayout();
                 self.sync();
                 self.remember();
@@ -861,15 +889,20 @@ impl App {
         };
         let was_active = self.active == id;
         let tab = self.tabs.remove(pos);
-        // Remember real pages only: internal file: pages are not worth reopening.
-        if tab.url.starts_with("http") {
+        // Remember real pages only: internal file: pages are not worth reopening
+        // and private pages must never surface in Ctrl+Shift+T.
+        if !tab.private && tab.url.starts_with("http") {
             self.closed.push(tab.url.clone());
             if self.closed.len() > 25 {
                 self.closed.remove(0);
             }
         }
         drop(tab);
+        if self.split == Some(id) {
+            self.split = None;
+        }
         if self.tabs.is_empty() {
+            self.split = None;
             if self.cfg.close_last_tab_exits {
                 self.save();
                 self.exit = true;
@@ -883,6 +916,10 @@ impl App {
         if self.active == id {
             let idx = pos.min(self.tabs.len() - 1);
             self.active = self.tabs[idx].id;
+        }
+        // A stale partner (the new active or a removed tab) hides the pane.
+        if self.split == Some(self.active) || !self.tabs.iter().any(|t| Some(t.id) == self.split) {
+            self.split = None;
         }
         self.relayout();
         self.sync();
@@ -901,6 +938,9 @@ impl App {
             return;
         }
         self.active = id;
+        if self.split == Some(id) {
+            self.split = None;
+        }
         self.relayout();
         self.remember();
         let _ = self
@@ -996,26 +1036,50 @@ impl App {
             let chrome = Self::chrome_rect(&self.window, self.menu_open, self.chrome_height());
             let _ = self.chrome.set_bounds(chrome);
         }
-        let content = if self.fullscreen {
-            let s = self.window.inner_size();
-            Rect {
-                position: PhysicalPosition::new(0, 0).into(),
-                size: PhysicalSize::new(s.width.max(1), s.height.max(1)).into(),
-            }
+        let s = self.window.inner_size();
+        let w = s.width.max(1);
+        let top = if self.fullscreen {
+            0
         } else {
-            self.content_rect()
+            (self.chrome_height() * self.window.scale_factor()) as u32
+        };
+        let h = s.height.max(1).saturating_sub(top).max(1);
+        // Split View pairs the active tab on the left with the partner on the
+        // right; each owns half the content area. Anything else hides the pane.
+        let partner = self
+            .split
+            .filter(|id| *id != self.active && self.tabs.iter().any(|t| t.id == *id));
+        let half = (w / 2).max(1);
+        let rect_for = |tab_id: u64| -> Rect {
+            if let Some(p) = partner {
+                let (x, width) = if tab_id == p {
+                    (half, w.saturating_sub(half).max(1))
+                } else {
+                    (0, half)
+                };
+                Rect {
+                    position: PhysicalPosition::new(x, top).into(),
+                    size: PhysicalSize::new(width, h).into(),
+                }
+            } else {
+                Rect {
+                    position: PhysicalPosition::new(0, top).into(),
+                    size: PhysicalSize::new(w, h).into(),
+                }
+            }
         };
         let active = self.active;
         for tab in &self.tabs {
-            if tab.id == active {
-                let _ = tab.view.set_bounds(content.clone());
+            let shown = tab.id == active || Some(tab.id) == partner;
+            if shown {
+                let _ = tab.view.set_bounds(rect_for(tab.id));
                 let _ = tab.view.set_visible(true);
             } else {
                 let _ = tab.view.set_visible(false);
             }
             #[cfg(windows)]
             {
-                let level = if tab.id == active {
+                let level = if shown {
                     wry::MemoryUsageLevel::Normal
                 } else {
                     wry::MemoryUsageLevel::Low
@@ -1362,6 +1426,44 @@ impl App {
                 }
                 self.sync();
             }
+            // Ctrl+Shift+N: a New Tab that never touches history, session,
+            // zoom table or the closed stack.
+            "private_tab" => {
+                self.open_tab(Source::Private(private_url(&self.cfg)));
+            }
+            // Split View: partner tab id in `id`; without one the chord toggles
+            // the next tab beside the active one.
+            "split_tab" => {
+                match v["id"].as_u64() {
+                    Some(id) if id == self.active => self.split = None,
+                    Some(id) if self.tabs.iter().any(|t| t.id == id) => {
+                        self.split = if self.split == Some(id) {
+                            None
+                        } else {
+                            Some(id)
+                        };
+                    }
+                    Some(_) => {}
+                    None => {
+                        if self.split.is_some() {
+                            self.split = None;
+                        } else if self.tabs.len() > 1 {
+                            if let Some(pos) = self.tabs.iter().position(|t| t.id == self.active) {
+                                let len = self.tabs.len();
+                                for step in 1..len {
+                                    let candidate = self.tabs[(pos + step) % len].id;
+                                    if candidate != self.active {
+                                        self.split = Some(candidate);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                self.relayout();
+                self.sync();
+            }
             "new_tab" => {
                 let raw = v["url"].as_str().unwrap_or("");
                 if raw.is_empty() {
@@ -1436,6 +1538,7 @@ impl App {
                 let base = self.cfg.default_zoom;
                 let mut host = String::new();
                 let mut z = base;
+                let mut persist = true;
                 if let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) {
                     t.zoom = match cmd {
                         "zoom_in" => (t.zoom * 1.1).min(3.0),
@@ -1445,9 +1548,11 @@ impl App {
                     z = t.zoom;
                     let _ = t.view.zoom(z);
                     host = Shields::host_of(&t.url).unwrap_or_default();
+                    persist = !t.private;
                 }
-                // Per-host persistence: the configured default is never stored.
-                if !host.is_empty() {
+                // Per-host persistence: the configured default is never stored,
+                // and private tabs keep their zoom out of the config table.
+                if persist && !host.is_empty() {
                     if cmd == "zoom_reset" || (z - base).abs() < 0.001 {
                         self.cfg.zoom.remove(&host);
                     } else {
@@ -1689,7 +1794,19 @@ impl App {
             // The new-tab page asks for its quick links once its DOM is up;
             // sites come from real history, one entry per host, newest first.
             "ntp_ready" => {
-                let sites = ntp_sites(&self.cfg);
+                // Private tabs show the same new-tab grid with no history-derived
+                // quick links: what you visited in private never surfaces here.
+                let sites = if self
+                    .tabs
+                    .iter()
+                    .find(|t| t.id == tab)
+                    .map(|t| t.private)
+                    .unwrap_or(false)
+                {
+                    Vec::new()
+                } else {
+                    ntp_sites(&self.cfg)
+                };
                 if let Some(t) = self.tabs.iter().find(|t| t.id == tab) {
                     let js = format!(
                         "window.__ntpInit && window.__ntpInit({});",
@@ -1745,6 +1862,8 @@ impl App {
                     "tab_search",
                     "screenshot",
                     "new_tab",
+                    "private_tab",
+                    "split_tab",
                     "close_tab",
                     "prev_tab",
                     "next_tab",
@@ -1874,7 +1993,16 @@ impl App {
         let tabs: Vec<Value> = self
             .tabs
             .iter()
-            .map(|t| json!({ "id": t.id, "title": t.title, "url": t.url, "pinned": t.pinned }))
+            .map(|t| {
+                json!({
+                    "id": t.id,
+                    "title": t.title,
+                    "url": t.url,
+                    "pinned": t.pinned,
+                    "private": t.private,
+                    "split": self.split == Some(t.id),
+                })
+            })
             .collect();
 
         // Always send the full list: the omnibox autocompletes from it even
@@ -1901,6 +2029,7 @@ impl App {
         let state = json!({
             "tabs": tabs,
             "active": self.active,
+            "split": self.split,
             "addr": addr,
             "bookmarked": bookmarked,
             "bookmarks": bookmarks,
@@ -1955,8 +2084,16 @@ impl App {
                     self.stats.remove(&host);
                 }
                 // Real page loads feed tab search's history; repeat visits
-                // move to the end instead of piling duplicates.
-                if url.starts_with("http")
+                // move to the end instead of piling duplicates. Private tabs
+                // never reach the on-disk history list.
+                let is_private = self
+                    .tabs
+                    .iter()
+                    .find(|t| t.id == tab)
+                    .map(|t| t.private)
+                    .unwrap_or(false);
+                if !is_private
+                    && url.starts_with("http")
                     && self.cfg.history.last().map(|s| s.as_str()) != Some(url.as_str())
                 {
                     self.cfg.history.push(url.clone());
@@ -2099,7 +2236,7 @@ impl App {
         let mut active = 0usize;
         let mut pinned = Vec::new();
         for tab in &self.tabs {
-            if !tab.url.starts_with("http") {
+            if tab.private || !tab.url.starts_with("http") {
                 continue;
             }
             if tab.id == self.active {
@@ -2471,6 +2608,8 @@ const PAGE_KEYS_JS: &str = r#"(() => {
       else if (k === 'l') m = { cmd: 'focus_omnibox' };
       else if (k === 'a' && shift) m = { cmd: 'tab_search' };
       else if (k === 'p' && shift) m = { cmd: 'tab_search' };
+      else if (k === 'n' && shift) m = { cmd: 'private_tab' };
+      else if (shift && (e.key === '|' || e.key === '\\')) m = { cmd: 'split_tab' };
       else if (k === 's' && shift) m = { cmd: 'screenshot' };
       else if (k === 'p') m = { cmd: 'print' };
       else if (k === 'h') m = { cmd: 'open_history' };

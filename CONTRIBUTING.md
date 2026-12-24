@@ -13,7 +13,7 @@ Prerequisites and platform packages are in [docs/BUILD.md](docs/BUILD.md). The s
 
 ## Before you open a pull request
 
-1. `cargo test` passes (34 unit tests in `src/main.rs`, `src/config.rs`, `src/shields.rs`, and `src/shot.rs`).
+1. `cargo test --workspace` passes (48 unit tests: 39 in `crates/bravest-core` and 9 in the desktop binary).
 2. Manual smoke test on a platform you touched: launch the build, open a tab, toggle Shields, open Settings, and check a theme.
 3. Docs updated when behaviour changes: [README.md](README.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/BUILD.md](docs/BUILD.md).
 4. CI workflow changes: both files in `.github/workflows/` must parse as YAML.

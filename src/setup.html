@@ -5,81 +5,100 @@
 <title>Bravest Setup</title>
 <style>
   :root {
-    --bg: #ffffff;
-    --fg: #1f1f22;
-    --muted: #6b6b73;
-    --line: #e6e6ea;
-    --soft: #f7f7f9;
-    --accent: #FB542B;
-    --accent-hover: #e8481f;
-    --error: #c5221f;
-    color-scheme: light;
+    --bg: #0a0a0a;
+    --panel: #111111;
+    --fg: #ffffff;
+    --muted: #9a9a9a;
+    --dim: #6e6e73;
+    --line: #242424;
+    --soft: #151515;
+    --brand: #C8FF3D;
+    --brand-ink: #0a0a0a;
+    --brand-hover: #b6ee2c;
+    --error: #ff6b6b;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0; height: 100%;
     background: var(--bg);
     color: var(--fg);
-    font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+    font: 13px/1.45 "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
     user-select: none;
     overflow: hidden;
   }
-  body { border: 1px solid var(--line); position: relative; }
+  body {
+    border: 1px solid var(--line);
+    position: relative;
+    background:
+      radial-gradient(380px 220px at 50% -70px, rgba(200, 255, 61, .10), transparent 70%),
+      var(--bg);
+  }
 
   #titlebar {
     position: absolute; inset: 0 0 auto 0; height: 42px;
     display: flex; align-items: flex-start; justify-content: flex-end;
   }
   #close {
-    width: 38px; height: 32px; margin: 4px 6px 0 0;
-    border: 0; border-radius: 6px; background: transparent;
+    width: 34px; height: 30px; margin: 5px 7px 0 0;
+    border: 0; border-radius: 8px; background: transparent;
     color: var(--muted); display: grid; place-items: center;
     cursor: pointer;
+    transition: background-color .14s ease, color .14s ease;
   }
   #close:hover { background: var(--soft); color: var(--fg); }
 
   main {
-    height: 100%; padding: 46px 36px 0;
+    height: 100%; padding: 40px 32px 0;
     display: flex; flex-direction: column; align-items: center;
   }
 
-  header { display: flex; flex-direction: column; align-items: center; }
-  #lion { width: 62px; height: 62px; display: block; }
-  h1 {
-    margin: 6px 0 0;
-    font-size: 24px; font-weight: 650; letter-spacing: -0.2px; line-height: 1.15;
+  header { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  #lion {
+    width: 52px; height: 52px; display: block; object-fit: contain;
+    padding: 7px; border-radius: 16px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
   }
-  #ver { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+  h1 {
+    margin: 8px 0 0;
+    font-size: 23px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.1;
+  }
+  #ver { margin: 3px 0 0; color: var(--muted); font-size: 11.5px; letter-spacing: .01em; }
 
   .location {
-    margin-top: 16px; width: 100%;
+    margin-top: 14px; width: 100%;
     display: flex; align-items: center; gap: 12px;
     padding: 9px 12px 9px 14px;
-    background: var(--soft);
+    background: var(--panel);
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     min-height: 50px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .22);
   }
   .loc-text { flex: 1; min-width: 0; }
   .loc-label {
     display: block; color: var(--muted);
-    font-size: 10.5px; font-weight: 600; letter-spacing: .45px;
+    font-size: 10px; font-weight: 700; letter-spacing: .12em;
     text-transform: uppercase; line-height: 1.2;
   }
   #path {
-    display: block; margin-top: 2px;
+    display: block; margin-top: 3px;
     font-size: 12.5px; color: var(--fg);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #change {
-    flex: none; border: 0; background: transparent; padding: 4px 2px;
-    color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600;
-    cursor: pointer; border-radius: 4px;
+    flex: none; border: 0; background: transparent; padding: 5px 7px;
+    color: var(--brand); font: inherit; font-size: 12.5px; font-weight: 650;
+    cursor: pointer; border-radius: 8px;
+    transition: background-color .14s ease, color .14s ease;
   }
-  #change:hover:not(:disabled) { color: var(--accent-hover); text-decoration: underline; }
-  #change:disabled { color: #b4b4ba; cursor: default; }
+  #change:hover:not(:disabled) { background: rgba(200, 255, 61, .10); }
+  #change:disabled { color: var(--dim); cursor: default; }
 
-  .progress { margin-top: 16px; width: 100%; }
+  .progress { margin-top: 14px; width: 100%; }
   .line {
     display: flex; align-items: baseline; justify-content: space-between;
     height: 18px; gap: 12px;
@@ -89,45 +108,50 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #status.error { color: var(--error); white-space: normal; }
-  #pct { flex: none; font-size: 12px; font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+  #pct { flex: none; font-size: 12px; font-weight: 650; color: var(--fg); font-variant-numeric: tabular-nums; }
   #track {
-    margin-top: 7px; width: 100%; height: 5px; border-radius: 3px;
-    background: #ececf0; overflow: hidden;
+    margin-top: 7px; width: 100%; height: 5px; border-radius: 999px;
+    background: var(--soft); border: 1px solid var(--line); overflow: hidden;
   }
   #bar {
-    width: 0%; height: 100%; border-radius: 3px;
-    background: var(--accent);
+    width: 0%; height: 100%; border-radius: 999px;
+    background: var(--brand);
     transition: width .12s linear, background-color .2s ease;
   }
+  #track.error { border-color: rgba(255, 107, 107, .35); }
   #track.error #bar { background: var(--error); }
 
   footer {
-    position: absolute; left: 36px; right: 36px; bottom: 22px;
+    position: absolute; left: 32px; right: 32px; bottom: 18px;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
   }
   .launch {
     display: inline-flex; align-items: center; gap: 8px;
     font-size: 12.5px; color: var(--fg); cursor: pointer;
   }
-  .launch.off { color: #a2a2aa; cursor: default; }
-  #launch { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+  .launch.off { color: var(--dim); cursor: default; }
+  #launch { width: 15px; height: 15px; margin: 0; accent-color: var(--brand); cursor: inherit; }
 
   #install {
-    min-width: 112px; height: 36px; padding: 0 22px;
-    border: 0; border-radius: 8px;
-    background: var(--accent); color: #fff;
-    font: inherit; font-size: 13.5px; font-weight: 650; letter-spacing: .1px;
+    min-width: 116px; height: 36px; padding: 0 22px;
+    border: 0; border-radius: 10px;
+    background: var(--brand); color: var(--brand-ink);
+    font: inherit; font-size: 13.5px; font-weight: 700; letter-spacing: .01em;
     cursor: pointer;
-    box-shadow: 0 1px 2px rgba(251, 84, 43, .28);
+    box-shadow: 0 8px 20px rgba(200, 255, 61, .18);
+    transition: filter .14s ease, transform .14s ease, opacity .14s ease;
   }
-  #install:hover:not(:disabled) { background: var(--accent-hover); }
+  #install:hover:not(:disabled) { filter: brightness(.93); }
   #install:active:not(:disabled) { transform: translateY(1px); }
-  #install:disabled { opacity: .55; cursor: default; box-shadow: none; }
+  #install:disabled { opacity: .45; cursor: default; box-shadow: none; }
 
   button:focus-visible, input:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: 2px;
+    outline: 2px solid var(--brand); outline-offset: 2px;
   }
   #close:focus-visible { outline-offset: -2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
 </style>
 </head>
 <body>

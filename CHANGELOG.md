@@ -2,6 +2,23 @@
 
 All notable changes to Bravest are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions use [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- **New brand mark** - a black rounded-square tile with a lime outline and a geometric `B` replaces the old lion assets. `assets/make_brand.py` regenerates `bravest-256.png`, `bravest.b64`, `bravest.rgba`, and `bravest.ico`; the window icon, chrome, installer, and release workflow all read the new files.
+- **Bang shortcuts** - the omnibox resolves `!g` / `!google`, `!ddg`, `!b`, `!gh`, `!yt`, `!w` / `!wiki`, `!r`, `!so`, `!npm`, `!crates`, `!maps`, and `!image` / `!images`; a bare bang opens that site's home page and an unknown bang falls through to normal search.
+- **Keyboard shortcuts overlay** - `Ctrl+Shift+K`, the app menu, or `Keyboard shortcuts` in the command palette opens a panel listing 30 shortcuts across tabs, navigation, and pages.
+- **Zoom pill** - the toolbar gains a zoom pill that shows the active tab's zoom (via the new `zoom` field in the state push), highlights when it differs from 100%, and resets zoom when clicked.
+- **Live New Tab** - the start page shows a live clock, greeting, and date above the search pill, and the site tiles are editable in place; tile changes persist through a queued `set_ntp_sites` IPC message.
+
+### Changed
+
+- **UI overhaul** - chrome, New Tab, Settings, History, Bookmarks, Downloads, and Setup share one lime-on-black design system: pill omnibox, large icons, hairline borders, 12-16 px radii, lime focus rings, and 120-160 ms transitions that respect reduced-motion. Settings is grouped into eight cards.
+- **Window background** - the window and webviews are created with the configured theme background, so resizing no longer flashes a mismatched colour.
+- **Release profile** - `opt-level = "s"` trims the release binary from 9,169,408 bytes to 8,502,784 bytes.
+- **Tests** - `bravest-core` covers the bang resolver; core suite at 39 tests and desktop at 9 tests.
+
 ## [0.1.2] - 2026-12-23
 
 ### Added

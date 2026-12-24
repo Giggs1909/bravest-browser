@@ -1,8 +1,8 @@
 //! Bravest installer — one self-contained exe that carries the release build,
 //! drops it under %LOCALAPPDATA%\Bravest\Application, wires the Start Menu and
 //! Desktop shortcuts, and registers itself in Add/Remove Programs. The window
-//! follows the official Brave setup: light card, lion, install location row,
-//! one orange Install button, real progress, then Launch + Done. Real Brave is
+//! follows the official Brave setup: light card, brand mark, install location
+//! row, one lime Install button, real progress, then Launch + Done. Real Brave is
 //! a separate install and is never touched.
 
 // Release builds are a GUI app: without this the setup exe opens a console
@@ -50,7 +50,7 @@ const VERSION: &str = "159.1.101.63";
 #[cfg(windows)]
 const SETUP_HTML: &str = include_str!("../setup.html");
 #[cfg(windows)]
-const LION_PNG: &[u8] = include_bytes!("../../assets/lion-orange-256.png");
+const LION_PNG: &[u8] = include_bytes!("../../assets/bravest-256.png");
 #[cfg(windows)]
 const PAYLOAD: &[u8] = include_bytes!("../../installer/payload/bravest.exe");
 #[cfg(windows)]
@@ -189,7 +189,7 @@ fn create_shortcut(lnk: &Path, target: &Path, workdir: &Path) -> Result<(), Stri
         let _ = fs::create_dir_all(parent);
     }
     // WScript.Shell is the one supported way to write a .lnk outside raw COM;
-    // icon index 0 picks the embedded lion out of the exe.
+    // icon index 0 picks the embedded brand mark out of the exe.
     let script = format!(
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');\
          $s.TargetPath='{target}';$s.WorkingDirectory='{wd}';$s.IconLocation='{target},0';\

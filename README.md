@@ -1,5 +1,5 @@
 <div align="center">
-<img src="assets/lion-orange-256.png" alt="Bravest lion mark" width="128" height="128">
+<img src="assets/bravest-256.png" alt="Bravest mark" width="128" height="128">
 <h1>Bravest</h1>
 <p><strong>A Brave-style browser shell in Rust.</strong> One <code>tao</code> window, <code>wry</code> child webviews, an <code>adblock-rust</code> Shields engine, and native Android and iOS shells.</p>
 
@@ -35,6 +35,8 @@ On Windows the Chromium engine arrives as WebView2 — the Chromium Blink/V8 run
 | Drag to reorder tabs | ✅ | ✅ | ✅ | — | — |
 | Pinned tabs | ✅ | ✅ | ✅ | — | — |
 | Omnibox autocomplete | ✅ | ✅ | ✅ | — | — |
+| Bang shortcuts (`!g`, `!ddg`, `!gh`, `!yt`, …) | ✅ | ✅ | ✅ | — | — |
+| Keyboard shortcuts overlay | ✅ | ✅ | ✅ | — | — |
 | Bookmarks | ✅ | ✅ | ✅ | — | — |
 | History | ✅ | ✅ | ✅ | — | — |
 | Downloads | ✅ | ✅ | ✅ | ✅ | — |
@@ -53,11 +55,11 @@ On Windows the Chromium engine arrives as WebView2 — the Chromium Blink/V8 run
 | Screenshot | ✅ | — | — | — | — |
 | Print | ✅ | — | — | — | — |
 
-`✅` shipped and wired · `⚠️` partial · `—` not in 0.1.0
+`✅` shipped and wired · `⚠️` partial · `—` not in 0.2.0
 
 - Shields network-request blocking hooks WebView2 on Windows only. On macOS and Linux the same `adblock-rust` engine still supplies cosmetic hiding and scriptlets, and top-level navigations still pass through `blocked_by`; wry 0.58 exposes no subresource request interception on `WKWebView` or `WebKitGTK`, so the per-site Shields toggle there switches the cosmetic and scriptlet layer only.
 - Android and iOS do not wire the Shields engine in 0.1.0. Android ships a multi-tab WebView shell with downloads through `DownloadManager`; iOS ships a single `WKWebView` with the native AMOLED home screen.
-- On Windows, requests send `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/<major>.0.0.0 Safari/537.36 Bravest/0.1.0` with no `Edg/` token; `<major>` is read from the installed WebView2 runtime (falling back to `159`). Every `msEdge*` WebView2 feature flag is disabled and `navigator.userAgentData` is overridden to report `Bravest`, so no site is served the Edge identity. The renderer process is still `msedgewebview2.exe`, because that is the runtime Bravest ships on.
+- On Windows, requests send `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/<major>.0.0.0 Safari/537.36 Bravest/0.2.0` with no `Edg/` token; `<major>` is read from the installed WebView2 runtime (falling back to `159`). Every `msEdge*` WebView2 feature flag is disabled and `navigator.userAgentData` is overridden to report `Bravest`, so no site is served the Edge identity. The renderer process is still `msedgewebview2.exe`, because that is the runtime Bravest ships on.
 
 ## Fully customizable
 
@@ -111,9 +113,9 @@ Chords work from the chrome and from a page, because `PAGE_KEYS_JS` is installed
 | `F11` | Full screen | `F12` | DevTools |
 | `F9` | Reader mode | `Ctrl+Shift+P` | Command palette |
 | `Ctrl+Shift+A` | Command palette (alias) | `Ctrl+Shift+N` | Private tab |
-| `Ctrl+Shift+\` | Split view with current tab | | |
+| `Ctrl+Shift+\` | Split view with current tab | `Ctrl+Shift+K` | Keyboard shortcuts |
 
-The command palette is one list over open tabs, history, and 21 shell commands, scored by subsequence match. Commands are weighted above tabs, so `zoom` reaches *Zoom in* before a matching URL, and they only enter the list once you type — an empty palette still opens on tabs and history. Selecting a command runs the same IPC the menu does, so nothing is duplicated between the two surfaces.
+The command palette is one list over open tabs, history, and 22 shell commands, scored by subsequence match. Commands are weighted above tabs, so `zoom` reaches *Zoom in* before a matching URL, and they only enter the list once you type — an empty palette still opens on tabs and history. Selecting a command runs the same IPC the menu does, so nothing is duplicated between the two surfaces.
 
 ## Install
 
@@ -136,7 +138,7 @@ Windows also ships `BravestSetup.exe`, a self-contained installer that extracts 
 
 ## Build from source
 
-Rust 1.100.1 was used to cut 0.1.0. Full prerequisites, the CI lane matrix, installer, Android, and iOS builds, and troubleshooting are in [docs/BUILD.md](docs/BUILD.md).
+Rust 1.100.1 was used to cut 0.2.0. Full prerequisites, the CI lane matrix, installer, Android, and iOS builds, and troubleshooting are in [docs/BUILD.md](docs/BUILD.md).
 
 **Windows** (GNU toolchain-qualified command; the stock MSVC toolchain does not carry the GNU target or its prebuilt std):
 

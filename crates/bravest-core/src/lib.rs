@@ -15,6 +15,7 @@
     clippy::type_complexity
 )]
 
+pub mod bangs;
 pub mod config;
 pub mod ffi;
 pub mod net;

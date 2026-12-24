@@ -1,6 +1,6 @@
 [package]
 name = "bravest"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 description = "A Brave-style browser shell in Rust: tao window, wry child webviews, Shields engine."
 authors = ["Giggs1909"]
@@ -44,6 +44,8 @@ windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security"
 [profile.release]
 lto = true
 codegen-units = 1
+# Optimise for size; the shell is small and the binary is what ships.
+opt-level = "s"
 strip = true
 # A browser shell has no recovery path for a panic; aborting drops the unwind
 # tables from every crate and the binary loads a little faster.

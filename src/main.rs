@@ -7,7 +7,7 @@
 
 // Settings, theme tokens and Shields live in the shared crate so the desktop,
 // Android and iOS shells run one implementation, not three.
-use bravest_core::{config, net, shields};
+use bravest_core::{bangs, config, net, shields};
 // Win32 GDI PrintWindow capture; the crate has no cross-platform capture path.
 #[cfg(windows)]
 mod shot;
@@ -233,7 +233,7 @@ const WELCOME_HTML: &str = r#"<!doctype html><html><head><meta charset="utf-8">
   });
 </script></body></html>"#;
 
-const LION: &str = include_str!("../assets/lion.b64");
+const LION: &str = include_str!("../assets/bravest.b64");
 
 // No direct `windows` crate dependency here; the one user32 call needed to
 // restack the chrome webview is declared against its raw HWND instead.
@@ -283,7 +283,7 @@ fn ntp_sites(cfg: &config::Config) -> Vec<Value> {
 }
 
 fn start_url(cfg: &config::Config) -> String {
-    // The new-tab page carries the same lion asset as the toolbar. Quick-link
+    // The new-tab page carries the same brand mark as the toolbar. Quick-link
     // tiles are baked in at page build time: the page's own ntp_ready IPC
     // still refreshes them, but a tile row must not depend on that message
     // winning a race with page load.
@@ -488,6 +488,27 @@ fn themed(html: &str, cfg: &config::Config) -> String {
     html.replace("__THEME_TOKENS__", &tokens)
 }
 
+/// `theme_tokens` `"bg"` token as the RGBA tuple wry/tao want. Anything that
+/// is not `#rrggbb` falls back to opaque black, never panics.
+fn theme_bg(cfg: &config::Config) -> (u8, u8, u8, u8) {
+    let tokens = config::theme_tokens(cfg);
+    let hex = tokens["bg"].as_str().unwrap_or("");
+    let b = hex.as_bytes();
+    if b.len() == 7 && b[0] == b'#' {
+        let digit = |c: u8| match c {
+            b'0'..=b'9' => Some(c - b'0'),
+            b'a'..=b'f' => Some(c - b'a' + 10),
+            b'A'..=b'F' => Some(c - b'A' + 10),
+            _ => None,
+        };
+        let pair = |i: usize| Some(digit(b[i])? * 16 + digit(b[i + 1])?);
+        if let (Some(r), Some(g), Some(bl)) = (pair(1), pair(3), pair(5)) {
+            return (r, g, bl, 0xFF);
+        }
+    }
+    (0x00, 0x00, 0x00, 0xFF)
+}
+
 enum Source {
     Url(String),
     Private(String),
@@ -599,6 +620,9 @@ impl App {
             // The menu panel hangs below the strip while it is open; the
             // webview has to be see-through there or it paints white over the page.
             .with_transparent(true)
+            // Ignored while transparent, kept so the chrome paints the theme
+            // colour if transparency ever drops off (e.g. non-Windows).
+            .with_background_color(theme_bg(&cfg))
             .branded()
             .with_url(page_url(
                 "chrome.html",
@@ -775,6 +799,9 @@ impl App {
         let guard = Arc::clone(&self.shields);
         let builder = WebViewBuilder::new()
             .with_bounds(bounds)
+            // Page backdrop matches the theme, so a slow paint or overscroll
+            // never flashes white against a dark shell.
+            .with_background_color(theme_bg(&self.cfg))
             .branded()
             // wry disables DevTools unless asked; the menu row and F12 would
             // otherwise be dead air.
@@ -2038,6 +2065,7 @@ impl App {
             "shields": { "on": shields_on, "host": host, "blocked": blocked },
             "canBack": active.and_then(|t| t.view.can_go_back().ok()).unwrap_or(false),
             "canForward": active.and_then(|t| t.view.can_go_forward().ok()).unwrap_or(false),
+            "zoom": active.map(|t| t.zoom).unwrap_or(1.0),
         });
 
         let js = format!("window.applyState({state});");
@@ -2846,6 +2874,9 @@ fn resolve(raw: &str, engine: &str, custom: Option<&str>) -> String {
             return u.to_string();
         }
     }
+    if let Some(url) = bangs::bang_url(t) {
+        return url;
+    }
     let looks_like_host = !t.contains(' ') && t.contains('.') && !t.starts_with('.');
     if looks_like_host {
         format!("https://{t}")
@@ -2943,6 +2974,34 @@ mod tests {
             resolve("https://example.com/a b", "bing", None),
             "https://example.com/a%20b"
         );
+    }
+
+    #[test]
+    fn resolve_handles_bangs_before_search_fallback() {
+        assert_eq!(
+            resolve("!g rust async", "brave", None),
+            "https://www.google.com/search?q=rust%20async"
+        );
+        assert_eq!(resolve("!gh", "brave", None), "https://github.com/");
+        assert_eq!(
+            resolve("!GH tokio", "brave", None),
+            "https://github.com/search?q=tokio"
+        );
+        assert_eq!(
+            resolve("!zzz hello", "google", None),
+            "https://www.google.com/search?q=%21zzz+hello"
+        );
+        assert_eq!(
+            resolve("!g rust", "google", Some("https://search.example/?q={q}")),
+            "https://www.google.com/search?q=rust"
+        );
+    }
+
+    #[test]
+    fn theme_bg_returns_opaque_theme_colour() {
+        let cfg = config::Config::default();
+        // Default theme is amoled: #000000 with full alpha.
+        assert_eq!(theme_bg(&cfg), (0x00, 0x00, 0x00, 0xFF));
     }
 
     #[test]
@@ -3098,12 +3157,12 @@ fn main() {
         // It shows whatever is behind the window unless the window paints it, so
         // paint it with the tab-strip colour and the ring reads as a bezel.
         .with_background_color((0x1F, 0x1F, 0x23, 0xFF))
-        // The exe carries the lion as a resource, but an undecorated window
+        // The exe carries the brand mark as a resource, but an undecorated window
         // still hands the taskbar whatever icon tao was given, which defaults
         // to the generic one. 64x64 RGBA, straight alpha, top-down.
         .with_window_icon(Some(
-            Icon::from_rgba(include_bytes!("../assets/lion.rgba").to_vec(), 64, 64)
-                .expect("lion icon"),
+            Icon::from_rgba(include_bytes!("../assets/bravest.rgba").to_vec(), 64, 64)
+                .expect("brand icon"),
         ));
     if let Some(pos) = win_pos {
         builder = builder.with_position(pos);

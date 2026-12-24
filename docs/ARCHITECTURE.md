@@ -1,6 +1,6 @@
 # Architecture
 
-Bravest 0.1.0 is one Rust crate, `bravest`, plus two native mobile projects that live outside the Cargo workspace. This document covers the desktop shell: its window and webviews, IPC contract, tab model, Shields pipeline, configuration and theme flow, built-in pages, installer, and CI. File paths are relative to the repository root.
+Bravest 0.2.0 is one Rust crate, `bravest`, a shared `crates/bravest-core` library, and two native mobile projects that live outside the Cargo workspace. This document covers the desktop shell: its window and webviews, IPC contract, tab model, Shields pipeline, configuration and theme flow, built-in pages, installer, and CI. File paths are relative to the repository root.
 
 ## Crate layout
 
@@ -12,12 +12,14 @@ Bravest 0.1.0 is one Rust crate, `bravest`, plus two native mobile projects that
 | `src/shot.rs` | Windows-only viewport capture through GDI `PrintWindow` and a hand-written PNG encoder. |
 | `src/bin/setup.rs` | Second binary `bravest-setup`, the Windows installer wizard behind the `installer` feature. |
 | `src/*.html` | Built-in pages compiled into the binary with `include_str!`: `chrome.html`, `start.html`, `history.html`, `bookmarks.html`, `settings.html`, `downloads.html`, `setup.html`. |
+| `crates/bravest-core/` | Shared `bravest-core` rlib/cdylib/staticlib: config, Shields engine, `bangs` (`bang_url`), and a C ABI for the mobile shells. |
+| `crates/bravest-core/src/bangs.rs` | `bang_url` maps `!g`, `!ddg`, `!b`, `!gh`, `!yt`, `!w`, `!r`, `!so`, `!npm`, `!crates`, `!maps`, `!image(s)` to search URLs and bare bangs to home pages. |
 | `src/lists/`, `src/filters.txt`, `src/resources.json` | Bundled filter lists and the `adblock-rust` resource pack. |
-| `build.rs` | On Windows, embeds `assets/icon.rc` via `windres` (`cargo:rustc-link-arg-bins`); warns and continues when `windres` is absent. |
-| `assets/` | Lion mark (`lion-orange-256.png`, `lion.b64`, `lion.rgba`), icon resource script. |
+| `build.rs` | On Windows, generates `<OUT_DIR>/bravest.rc` from `CARGO_PKG_VERSION` (icon `assets/bravest.ico` + `VERSIONINFO`), compiles it with `windres` and links the object via `cargo:rustc-link-arg-bins`; warns and continues when no matching-architecture object can be built. |
+| `assets/` | Brand mark (`bravest-256.png`, `bravest.b64`, `bravest.rgba`, `bravest.ico`), generator `make_brand.py`, `filters.txt`. |
 | `android/`, `ios/` | Native Android (Kotlin `WebView`) and iOS (SwiftUI `WKWebView`) shells with their own build notes. |
 
-`Cargo.toml` defines `bravest` (`src/main.rs`) and `bravest-setup` (`src/bin/setup.rs`, `required-features = ["installer"]`). Release profile: `lto = true`, `codegen-units = 1`, `strip = true`. Release builds set `windows_subsystem = "windows"`; debug builds keep the console.
+`Cargo.toml` defines `bravest` (`src/main.rs`) and `bravest-setup` (`src/bin/setup.rs`, `required-features = ["installer"]`). Release profile: `opt-level = "s"`, `lto = true`, `codegen-units = 1`, `strip = true`. Release builds set `windows_subsystem = "windows"`; debug builds keep the console.
 
 ## Process startup
 
@@ -27,7 +29,7 @@ Bravest 0.1.0 is one Rust crate, `bravest`, plus two native mobile projects that
 2. Loads `Config` with `config::load()`.
 3. Builds the `tao` event loop and `EventLoopProxy<AppEvent>`.
 4. Sizes the window from the primary monitor (`mon.width - 48` by `mon.height - 72`, floor 640x400) or from the saved `cfg.window` rectangle, clamped to the current monitor; a saved position is kept only if enough of the window stays on screen.
-5. Creates an undecorated `WindowBuilder` window (title `Bravest`, minimum 640x400, background `#1F1F23`, 64x64 RGBA `Icon` from `assets/lion.rgba`). On Windows calls `set_undecorated_shadow(false)` so the DWM resize ring does not show through, then re-applies the inner size.
+5. Creates an undecorated `WindowBuilder` window (title `Bravest`, minimum 640x400, background from the configured theme via `theme_bg`, 64x64 RGBA `Icon` from `assets/bravest.rgba`). On Windows calls `set_undecorated_shadow(false)` so the DWM resize ring does not show through, then re-applies the inner size.
 6. Constructs `App::new` and runs the event loop.
 
 The shell always launches maximized. For the first eight seconds the event loop re-asserts maximized state on `MainEventsCleared` (`window_zoomed`/`set_window_zoom` on Windows, `set_maximized` elsewhere) because startup can restore the window after the first webview appears. `Resized` events with a zero dimension (minimise) are ignored; non-zero resizes call `relayout`. `Focused(true)` and `ScaleFactorChanged` re-run `relayout` and `sync`. `CloseRequested` calls `save` and exits.
@@ -134,7 +136,7 @@ Bounds on page-supplied data:
 - `INIT_JS`, injected at document start by `Shields::init_script`, bakes the current `ShieldsConfig` (and `__BRAVEST_VERSION__`) into the page. It creates and observes `<style id="__brave_shields">`, waits for the Shields gate, probes page DOM class/id tokens (caps `MAX_ELEMENTS = 3000`, `MAX_CLASSES = 400`, `MAX_IDS = 200`, `MAX_TOKEN = 128`), and posts `shield_cosm` to Rust. Rust recomputes `cosmetic_css` and pushes it back with `push_shield_css` (`window.__bravestApplyShields(css)`); `push_shield_state` sends `window.__bravestSetShields(on)`.
 - `bump_blocked` accumulates blocked counts from `NetBlocked` and `shield` messages into `App.stats` per host; `sync` publishes the active host's count.
 
-Platform reach in 0.1.0:
+Platform reach in 0.2.0:
 
 | Layer | Windows | macOS | Linux |
 | --- | --- | --- | --- |
@@ -156,7 +158,7 @@ Storage paths:
 - `config.json` inside it, loaded by `load()` (missing/invalid fields fall back to defaults) and written by `save`.
 - `pictures_dir()` for screenshots, `downloads_dir()` for downloads, `filters\*.txt` read by `user_lists()`.
 
-Search resolution (`resolve`): trim; an absolute `http`/`https`/`file`/`data` URL passes through; a space-free token containing `.` becomes `https://<token>`; anything else is URL-encoded and substituted into a custom `search_url` only when it contains `{q}`, otherwise prefixed with `search_base(engine)`: `brave` → `SEARCH` (`https://search.brave.com/search?q=`), `google`, `duckduckgo`, `bing`; unknown engines fall back to Brave.
+Search resolution (`resolve`): trim; an absolute `http`/`https`/`file`/`data` URL passes through; a leading `!bang` resolves through `bravest_core::bangs::bang_url` before any search; a space-free token containing `.` becomes `https://<token>`; anything else is URL-encoded and substituted into a custom `search_url` only when it contains `{q}`, otherwise prefixed with `search_base(engine)`: `brave` → `SEARCH` (`https://search.brave.com/search?q=`), `google`, `duckduckgo`, `bing`; unknown engines fall back to Brave.
 
 Theme flow: `normalize_hex` accepts only `#rrggbb`; `normalize_theme` accepts `amoled` (default), `graphite`, `midnight`, `nord`, `light`, `custom`; `theme_tokens(cfg)` derives the full token set (`bg`, `panel`, `strip`, `frame`, `omni`, `line`, `fg`, `dim`, `hover`, `press`, `focus`, `accent`, `scheme`) from the preset or the three `custom_*` colours, with borders, dim text, hover and pressed states mixed automatically (mixing and luminance helpers). A white accent on a light surface is swapped to `#0a84ff`. `push_theme` serializes the tokens and evaluates `window.__bravestApplyTheme(tokens)` in the chrome webview and every tab; built-in pages are pre-themed by `themed(html, cfg)` replacing `__THEME_TOKENS__` before load.
 
@@ -176,7 +178,7 @@ Every internal page is embedded (`CHROME_HTML`, `START_HTML`, `HISTORY_HTML`, `B
 
 ## Windows installer (`bravest-setup`)
 
-`src/bin/setup.rs` compiles under the `installer` feature because it embeds `../../installer/payload/bravest.exe` via `PAYLOAD = include_bytes!` (that directory is gitignored and must be populated with the release `bravest.exe` first). Constants: `VERSION = "159.1.101.63"` (the Add/Remove Programs display version, independent of the crate version), `SETUP_HTML = include_str!("../setup.html")`, `LION_PNG = include_bytes!("../../assets/lion-orange-256.png")`, `COPY_CHUNK = 64 * 1024`.
+`src/bin/setup.rs` compiles under the `installer` feature because it embeds `../../installer/payload/bravest.exe` via `PAYLOAD = include_bytes!` (that directory is gitignored and must be populated with the release `bravest.exe` first). Constants: `VERSION = "159.1.101.63"` (the Add/Remove Programs display version, independent of the crate version), `SETUP_HTML = include_str!("../setup.html")`, `LION_PNG = include_bytes!("../../assets/bravest-256.png")`, `COPY_CHUNK = 64 * 1024`.
 
 Wizard flow: `page_url` builds the data/file page from `SETUP_HTML` with `js_str`/`html_escape`; `local_appdata`/`roaming_appdata` resolve `%LOCALAPPDATA%`/`%APPDATA%`; `install_dir` = `%LOCALAPPDATA%\Bravest\Application`; `pick_folder` uses the Win32 folder picker; `install` runs in phases (`Phase`) marshalled to the UI via `Msg`: `write_payload` copies `PAYLOAD` in `COPY_CHUNK` chunks to `app_exe(dir)` (`bravest.exe`), `setup_copy(dir)` copies the installer to `bravest-setup.exe`, `create_shortcut` writes Start Menu (`start_menu_lnk`) and desktop (`desktop_lnk`) `.lnk` files through PowerShell `WScript.Shell`, `write_registry` adds values under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Bravest` (`uninstall_key`) including `UninstallString "<dir>\bravest-setup.exe" --uninstall`, `DisplayVersion VERSION`, `EstimatedSize`. `launch_app` starts the installed executable. With `--uninstall`, `uninstall` reads `uninstall_target` from the registry (or defaults), removes shortcuts and registry entries, and deletes the install directory. The installer never touches Brave browser data. Non-Windows `main() {}` compiles to an empty stub.
 
@@ -191,8 +193,12 @@ Wizard flow: `page_url` builds the data/file page from `SETUP_HTML` with `js_str
 
 ## Tests
 
-`cargo test` runs 34 unit tests: 6 in `src/main.rs`, 9 in `src/config.rs`, 18 in `src/shields.rs`, and 1 in `src/shot.rs` (the PNG framing test):
+`cargo test --workspace` runs 48 unit tests: 39 in `crates/bravest-core` (4 in `bangs.rs`, 10 in `config.rs`, 3 in `ffi.rs`, 4 in `net.rs`, 18 in `shields.rs`) and 9 in the desktop binary (8 in `src/main.rs`, 1 in `src/shot.rs`):
 
-- `src/main.rs` (6): `browser_args_carry_a_bravest_user_agent`, `search_base_defaults_to_bravest_search`, `bookmark_label_strips_www_and_scheme`, `resolve_uses_custom_template_only_with_placeholder`, `downloads_seed_is_newest_first_indexed_and_capped`, `internal_page_recognises_downloads_page`.
-- `src/config.rs` (9): theme defaults, serde round-trip of missing theme fields, hex normalization, theme fallback, pure-black AMOLED tokens, invalid theme fallback, white-accent swap on custom light and light preset, invalid value normalization.
-- `src/shields.rs` (18): engine blocks listed hosts, per-site toggle, subresource matching, allow exceptions, disabled document host, host-specific cosmetic CSS, generic class/id respect for `generichide`, empty CSS when disabled, procedural CSS, invalid selector rejection, scriptlet resolution, redirect data URLs by kind, `$removeparam` rewrite, bundled list size over 5 MB, bundled lists block ads but not benign sites, cache key matches `Cargo.lock`, cache round-trip with rebuild on stale/corrupt input, disabled host gets no scriptlet or rewrite.
+- `crates/bravest-core/src/bangs.rs` (4): bang names are case-insensitive, bare bangs open the site home, known bangs search with a percent-encoded query, non-bangs and unknown names return `None`.
+- `crates/bravest-core/src/config.rs` (10): AMOLED tokens are pure black, custom light background swaps white accent for system blue, defaults carry theme fields, `https_only` defaults off and survives a round-trip, invalid theme falls back to AMOLED, invalid values normalise to defaults, light preset substitutes only the white accent, `normalize_hex` accepts only six-digit hex, `normalize_theme` falls back to AMOLED, serde fills missing theme fields and round-trips.
+- `crates/bravest-core/src/ffi.rs` (3): null inputs fall back to defaults, theme tokens resolve a named theme, version crosses the boundary.
+- `crates/bravest-core/src/net.rs` (4): exempts hosts without certificates, leaves HTTPS and other schemes alone, upgrades plain HTTP, userinfo and port do not hide the host.
+- `crates/bravest-core/src/shields.rs` (18): engine blocks listed hosts, per-site toggle, subresource matching, allow exceptions, disabled document host, host-specific cosmetic CSS, generic class/id respect for `generichide`, empty CSS when disabled, procedural CSS, invalid selector rejection, scriptlet resolution, redirect data URLs by kind, `$removeparam` rewrite, bundled list size over 5 MB, bundled lists block ads but not benign sites, cache key matches `Cargo.lock`, cache round-trip with rebuild on stale/corrupt input, disabled host gets no scriptlet or rewrite.
+- `src/main.rs` (8): `browser_args_carry_a_bravest_user_agent`, `search_base_defaults_to_bravest_search`, `theme_bg_returns_opaque_theme_colour`, `bookmark_label_strips_www_and_scheme`, `resolve_uses_custom_template_only_with_placeholder`, `resolve_handles_bangs_before_search_fallback`, `downloads_seed_is_newest_first_indexed_and_capped`, `internal_page_recognises_downloads_page`.
+- `src/shot.rs` (1): `png_framing_is_valid` (the PNG framing test).

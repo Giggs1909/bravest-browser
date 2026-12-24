@@ -252,7 +252,7 @@ jobs:
             cp "target/$TARGET/release/bravest" "$APP/Contents/MacOS/bravest"
           fi
           chmod 755 "$APP/Contents/MacOS/bravest"
-          cp assets/lion-orange-256.png "$APP/Contents/Resources/AppIcon.png"
+          cp assets/bravest-256.png "$APP/Contents/Resources/AppIcon.png"
           cat > "$APP/Contents/Info.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -408,7 +408,7 @@ jobs:
             pkgroot/usr/share/applications \
             pkgroot/usr/share/icons/hicolor/256x256/apps
           install -m 755 target/release/bravest pkgroot/usr/bin/bravest
-          install -m 644 assets/lion-orange-256.png pkgroot/usr/share/icons/hicolor/256x256/apps/bravest.png
+          install -m 644 assets/bravest-256.png pkgroot/usr/share/icons/hicolor/256x256/apps/bravest.png
           cat > pkgroot/usr/share/applications/bravest.desktop <<'DESKTOP'
           [Desktop Entry]
           Type=Application

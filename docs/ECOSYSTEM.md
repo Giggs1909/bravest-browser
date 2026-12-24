@@ -18,7 +18,7 @@ so the next contributor does not re-litigate the same decisions.
 | [Chuzz](https://github.com/pathscale/chuzz) | Blitz | Rust | Crate layout: `apps/`, `crates/`, `docs/`, `packaging/`, `tests/`. Bravest splits the same way (`src/`, `android/`, `ios/`, `installer/`, `docs/`). |
 | [Blitz](https://github.com/DioxusLabs/blitz) | Stylo | Rust | A modular HTML/CSS renderer for app UIs, not a web browser backend. Watched, not embedded. |
 | [rumb](https://rumb.net/en) | Servo + GPUI | Rust | Per-tab webview, shell owns sessions and request filtering. Same architecture Bravest already uses; confirms the split. |
-| [qutebrowser](https://github.com/qutebrowser/qutebrowser) / [Min](https://github.com/minbrowser/min) / [Zen](https://zen-browser.app/) | Chromium / Gecko | Python / JS / C++ | Feature vocabulary only: keyboard chords, tab search, compact chrome, vertical tabs, tab groups. Chords and tab search are shipped; vertical tabs and tab groups are queued. |
+| [qutebrowser](https://github.com/qutebrowser/qutebrowser) / [Min](https://github.com/minbrowser/min) / [Zen](https://zen-browser.app/) | Chromium / Gecko | Python / JS / C++ | Feature vocabulary only: keyboard chords, tab search, compact chrome, vertical tabs, tab groups. Chords, tab search, the shortcuts overlay, and omnibox bangs are shipped; vertical tabs and tab groups are queued. |
 
 ## What was deliberately not adopted
 

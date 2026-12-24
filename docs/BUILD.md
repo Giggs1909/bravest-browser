@@ -1,6 +1,6 @@
 # Building Bravest
 
-Bravest 0.1.0 is built with Rust 1.100.1 (Cargo 1.100.1, edition 2024). The desktop shell is one Cargo package, `bravest`, with two binaries:
+Bravest 0.2.0 is built with Rust 1.100.1 (Cargo 1.100.1, edition 2024). The desktop shell is one Cargo package, `bravest`, with two binaries:
 
 - `bravest` (`src/main.rs`) — the browser shell.
 - `bravest-setup` (`src/bin/setup.rs`) — the Windows installer, behind the `installer` feature.
@@ -24,7 +24,7 @@ Android (`android/`) and iOS (`ios/`) are separate native projects. Full prerequ
 
 ### Windows
 
-- Rust toolchain `stable-x86_64-pc-windows-gnu` (1.100.1 was used for 0.1.0). The stock MSVC toolchain does not carry the GNU target or its prebuilt std, so use the toolchain-qualified Cargo commands below.
+- Rust toolchain `stable-x86_64-pc-windows-gnu` (1.100.1 was used for 0.2.0). The stock MSVC toolchain does not carry the GNU target or its prebuilt std, so use the toolchain-qualified Cargo commands below.
 
   ```powershell
   rustup toolchain install stable-x86_64-pc-windows-gnu
@@ -57,7 +57,7 @@ cargo +stable-x86_64-pc-windows-gnu build --release
 # -> target\release\bravest.exe
 ```
 
-`build.rs` embeds the application icon on Windows only: when `CARGO_CFG_TARGET_OS` is `windows` it runs `windres -I assets assets/icon.rc -O coff -o <OUT_DIR>\icon.o` (using `WINDRES` from the environment when set, otherwise `windres` on `PATH`) and passes the resulting object to the binary link with `cargo:rustc-link-arg-bins`. If `windres` fails it emits the warning `windres not found; building without icon resources` and continues.
+`build.rs` embeds the application icon and version block on Windows only: when `CARGO_CFG_TARGET_OS` is `windows` it writes `<OUT_DIR>\bravest.rc` holding `1 ICON "bravest.ico"` (resolved through `-I assets`) and a `VERSIONINFO` block built from `CARGO_PKG_VERSION`, then compiles it with `windres` (from `WINDRES`, a sibling of `CC`/`CXX`/`AR`/`LD`/`*_LINKER`, or `PATH`, trying the target-matched `pe-*` format first and refusing objects built for the wrong machine) and passes the object to the binary link with `cargo:rustc-link-arg-bins`. If no candidate produces a matching-architecture object it emits the warning `windres cannot produce a <arch> resource; building without icon resources` and continues.
 
 Release profile settings in `Cargo.toml`: `lto = true`, `codegen-units = 1`, `strip = true`. The release binary uses the Windows GUI subsystem (no console window); debug builds keep the console for logs.
 
@@ -69,7 +69,7 @@ The installer is the second Cargo binary, `bravest-setup`. It is excluded from d
 
 - `src/bin/setup.rs` includes `installer/payload/bravest.exe` with `include_bytes!`.
 - `installer/payload/` is gitignored and starts empty, so the release `bravest.exe` must be built and copied there first.
-- The wizard UI is `src/setup.html`; the lion mark comes from `assets/lion-orange-256.png`.
+- The wizard UI is `src/setup.html`; the brand mark comes from `assets/bravest-256.png`.
 
 Build steps from the repository root:
 
@@ -90,7 +90,7 @@ What the installer does when run:
 3. Creates shortcuts `Bravest.lnk` in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\` and on the desktop (`%USERPROFILE%\Desktop\`, falling back to `%APPDATA%\Desktop\`), via PowerShell `WScript.Shell`.
 4. Registers `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Bravest` with `DisplayName` `Bravest`, `DisplayVersion` `159.1.101.63`, `Publisher` `Bravest`, `DisplayIcon`, `InstallLocation`, `UninstallString` `"<install dir>\bravest-setup.exe" --uninstall`, `EstimatedSize`, `NoModify=1`, and `NoRepair=1`.
 
-`BravestSetup.exe --uninstall` removes the shortcuts and the registry entries. The installer's `VERSION` constant (`159.1.101.63`, used as the Add/Remove Programs version) is separate from the crate version `0.1.0`. The installer never touches an installed Brave browser or its data.
+`BravestSetup.exe --uninstall` removes the shortcuts and the registry entries. The installer's `VERSION` constant (`159.1.101.63`, used as the Add/Remove Programs version) is separate from the crate version `0.2.0`. The installer never touches an installed Brave browser or its data.
 
 ### macOS
 
